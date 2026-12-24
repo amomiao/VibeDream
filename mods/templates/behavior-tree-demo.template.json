@@ -1,0 +1,46 @@
+{
+  "templateId": "behavior-tree-demo",
+  "name": "行为树与状态机双分支整合包",
+  "description": "启用 ai-fsm-bt 模组，示范 True (Success) 绿线与 False (Failure) 红线双分支控制流与黑板判定。",
+  "category": "逻辑与AI",
+  "requiredMods": ["core", "ai-fsm-bt"],
+  "seedNodes": [
+    {
+      "refKey": "cond_ready",
+      "prototypeId": "ai-fsm-bt.condition",
+      "title": "检查是否就绪 (ready == true)",
+      "x": 90,
+      "y": 180
+    },
+    {
+      "refKey": "act_true",
+      "prototypeId": "ai-fsm-bt.action",
+      "title": "执行主线任务",
+      "x": 490,
+      "y": 80
+    },
+    {
+      "refKey": "act_false",
+      "prototypeId": "ai-fsm-bt.action",
+      "title": "触发兜底重试策略",
+      "x": 490,
+      "y": 290
+    }
+  ],
+  "seedEdges": [
+    {
+      "sourceRefKey": "cond_ready",
+      "targetRefKey": "act_true",
+      "semanticKind": "stateTransition",
+      "branchKind": "trueBranch",
+      "label": "True (就绪)"
+    },
+    {
+      "sourceRefKey": "cond_ready",
+      "targetRefKey": "act_false",
+      "semanticKind": "stateTransition",
+      "branchKind": "falseBranch",
+      "label": "False (未就绪)"
+    }
+  ]
+}

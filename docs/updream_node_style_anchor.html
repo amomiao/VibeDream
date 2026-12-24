@@ -1,0 +1,1846 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VibeDream × Updream 节点视觉与全选中态样式锚定页</title>
+  <style>
+    /* =========================================================================
+       1. EXACT UPDREAM PRODUCTION DESIGN TOKENS (实测样式表 1:1 复刻 + 四主题兼容)
+       Source: updream.cn index/CanvasPage/PromptEditor CSS + 6 Selected-State Captures
+       ========================================================================= */
+    :root,
+    html[data-theme="dark"] {
+      --bg-base: #0a0a0a;
+      --canvas-dot: rgba(255, 255, 255, 0.12);
+      --bg-elevated: #262626;
+      --bg-elevated-subtle: #1c1c1c;
+      --bg-elevated-80: rgba(38, 38, 38, 0.84);
+      --toolbar-bg: rgba(23, 23, 23, 0.78);
+      --toolbar-border: rgba(64, 64, 64, 0.62);
+      --menu-bg: #1e1e1e;
+      --bg-light: rgba(255, 255, 255, 0.06);
+      --stroke-regular: rgba(255, 255, 255, 0.10);
+      --stroke-bold: rgba(255, 255, 255, 0.20);
+      --stroke-hover: rgba(255, 255, 255, 0.38);
+      --stroke-focus: rgba(255, 255, 255, 0.50);
+      --text-primary: #e5e5e5;
+      --text-secondary: #a3a3a3;
+      --text-tertiary: #737373;
+      --shadow-panel: 0 4px 20px rgba(0, 0, 0, 0.36);
+      --shadow-node: 0 6px 22px rgba(0, 0, 0, 0.32);
+      --conn-stroke: #525252;
+      --conn-selected: #e5e5e5;
+      --cta-bg: #e5e5e5;
+      --cta-fg: #0a0a0a;
+      --badge-bg: rgba(15, 15, 17, 0.76);
+      --badge-fg: #e5e5e5;
+      --inline-chip-bg: rgba(255, 255, 255, 0.08);
+      --inline-chip-border: rgba(255, 255, 255, 0.10);
+      --node-radius: 8px;
+      --composer-radius: 16px;
+      --font-sans: "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      --font-mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    }
+
+    html[data-theme="light"] {
+      --bg-base: #f5f5f5;
+      --canvas-dot: rgba(15, 23, 42, 0.14);
+      --bg-elevated: #ffffff;
+      --bg-elevated-subtle: #f8fafc;
+      --bg-elevated-80: rgba(255, 255, 255, 0.90);
+      --toolbar-bg: rgba(255, 255, 255, 0.88);
+      --toolbar-border: rgba(15, 23, 42, 0.14);
+      --menu-bg: #ffffff;
+      --bg-light: rgba(15, 23, 42, 0.06);
+      --stroke-regular: rgba(15, 23, 42, 0.10);
+      --stroke-bold: rgba(15, 23, 42, 0.18);
+      --stroke-hover: rgba(15, 23, 42, 0.38);
+      --stroke-focus: rgba(15, 23, 42, 0.62);
+      --text-primary: #171717;
+      --text-secondary: #525252;
+      --text-tertiary: #737373;
+      --shadow-panel: 0 8px 28px rgba(15, 23, 42, 0.12);
+      --shadow-node: 0 4px 16px rgba(15, 23, 42, 0.08);
+      --conn-stroke: #a3a3a3;
+      --conn-selected: #171717;
+      --cta-bg: #171717;
+      --cta-fg: #ffffff;
+      --badge-bg: rgba(23, 23, 23, 0.78);
+      --badge-fg: #ffffff;
+      --inline-chip-bg: rgba(15, 23, 42, 0.07);
+      --inline-chip-border: rgba(15, 23, 42, 0.12);
+    }
+
+    html[data-theme="sepia"] {
+      --bg-base: #f4eee1;
+      --canvas-dot: rgba(74, 59, 44, 0.16);
+      --bg-elevated: #fcf9f2;
+      --bg-elevated-subtle: #f3ebdc;
+      --bg-elevated-80: rgba(252, 249, 242, 0.92);
+      --toolbar-bg: rgba(251, 247, 238, 0.90);
+      --toolbar-border: rgba(74, 59, 44, 0.18);
+      --menu-bg: #fbf7ee;
+      --bg-light: rgba(74, 59, 44, 0.07);
+      --stroke-regular: rgba(74, 59, 44, 0.12);
+      --stroke-bold: rgba(74, 59, 44, 0.22);
+      --stroke-hover: rgba(74, 59, 44, 0.42);
+      --stroke-focus: rgba(74, 59, 44, 0.68);
+      --text-primary: #3b2f23;
+      --text-secondary: #6b5744;
+      --text-tertiary: #8c7660;
+      --shadow-panel: 0 8px 28px rgba(74, 59, 44, 0.14);
+      --shadow-node: 0 4px 16px rgba(74, 59, 44, 0.09);
+      --conn-stroke: #a89682;
+      --conn-selected: #3b2f23;
+      --cta-bg: #3b2f23;
+      --cta-fg: #fcf9f2;
+      --badge-bg: rgba(59, 47, 35, 0.80);
+      --badge-fg: #fcf9f2;
+      --inline-chip-bg: rgba(74, 59, 44, 0.08);
+      --inline-chip-border: rgba(74, 59, 44, 0.14);
+    }
+
+    html[data-theme="eyecare"] {
+      --bg-base: #dcead9;
+      --canvas-dot: rgba(31, 69, 41, 0.16);
+      --bg-elevated: #edf6eb;
+      --bg-elevated-subtle: #e2f0df;
+      --bg-elevated-80: rgba(237, 246, 235, 0.92);
+      --toolbar-bg: rgba(237, 246, 235, 0.90);
+      --toolbar-border: rgba(31, 69, 41, 0.18);
+      --menu-bg: #eef7ec;
+      --bg-light: rgba(31, 69, 41, 0.08);
+      --stroke-regular: rgba(31, 69, 41, 0.12);
+      --stroke-bold: rgba(31, 69, 41, 0.22);
+      --stroke-hover: rgba(31, 69, 41, 0.42);
+      --stroke-focus: rgba(31, 69, 41, 0.68);
+      --text-primary: #1c3824;
+      --text-secondary: #3b6145;
+      --text-tertiary: #608269;
+      --shadow-panel: 0 8px 28px rgba(24, 56, 33, 0.14);
+      --shadow-node: 0 4px 16px rgba(24, 56, 33, 0.09);
+      --conn-stroke: #7a9c82;
+      --conn-selected: #1c3824;
+      --cta-bg: #1c3824;
+      --cta-fg: #edf6eb;
+      --badge-bg: rgba(28, 56, 36, 0.82);
+      --badge-fg: #edf6eb;
+      --inline-chip-bg: rgba(31, 69, 41, 0.09);
+      --inline-chip-border: rgba(31, 69, 41, 0.15);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* =========================================================================
+       2. TOP ANCHOR HUD BAR
+       ========================================================================= */
+    .anchor-hud {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 300;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--toolbar-bg);
+      border: 1px solid var(--toolbar-border);
+      box-shadow: var(--shadow-panel);
+      backdrop-filter: blur(20px) saturate(150%);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .hud-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 600;
+      padding: 0 6px 0 4px;
+    }
+    .hud-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38bdf8, #a78bfa, #f472b6);
+    }
+    .hud-sep {
+      width: 1px;
+      height: 14px;
+      background: var(--stroke-regular);
+    }
+    .hud-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 12px;
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease;
+    }
+    .hud-btn:hover { background: var(--bg-light); color: var(--text-primary); }
+    .hud-btn.active { background: var(--cta-bg); color: var(--cta-fg); font-weight: 600; }
+
+    /* =========================================================================
+       3. VIEW PANELS & DOT-GRID CANVAS
+       ========================================================================= */
+    .view-panel { width: 100%; height: 100%; display: none; }
+    .view-panel.active { display: block; }
+
+    .dot-bg {
+      background-color: var(--bg-base);
+      background-image: radial-gradient(circle, var(--canvas-dot) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    #canvas-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    #world-layer {
+      position: absolute;
+      inset: 0;
+    }
+    svg#edge-layer {
+      position: absolute;
+      inset: 0;
+      width: 2400px;
+      height: 1600px;
+      pointer-events: none;
+      overflow: visible;
+    }
+    .conn-path {
+      fill: none;
+      stroke: var(--conn-stroke);
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      transition: stroke 140ms ease, stroke-width 140ms ease;
+    }
+    .conn-path.selected {
+      stroke: var(--conn-selected);
+      stroke-width: 2.6;
+    }
+
+    /* =========================================================================
+       4. EXACT UPDREAM NODE SHELL (_node + _selected + _typeLabel + _port + -u-node-bar)
+       ========================================================================= */
+    .up-node {
+      position: absolute;
+      z-index: 10;
+      cursor: grab;
+    }
+    .up-node:active { cursor: grabbing; }
+    .up-node:hover { z-index: 40; }
+    .up-node.selected { z-index: 30; }
+    .up-node.selected:hover { z-index: 45; }
+
+    /* 4.1 外浮标题 (_typeLabel_1z4cf_274): top -26px, left 1px, 14px/600, #e5e5e5 */
+    .up-type-label {
+      position: absolute;
+      top: -26px;
+      left: 1px;
+      max-width: 280px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13.5px;
+      line-height: 18px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      pointer-events: auto;
+    }
+    .up-type-label svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      opacity: 0.78;
+    }
+    .up-label-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .up-pencil {
+      width: 11px;
+      height: 11px;
+      color: var(--text-tertiary);
+      opacity: 0;
+      transition: opacity 120ms ease, color 120ms ease;
+      cursor: pointer;
+    }
+    .up-node:hover .up-pencil,
+    .up-node.selected .up-pencil { opacity: 0.85; }
+    .up-pencil:hover { color: var(--text-primary); }
+
+    /* 4.2 卡片本体 (_node_1z4cf_3 + _selected_1z4cf_71):
+           background #262626, radius 8px, normal outline 1px #fff3,
+           selected outline 1px #ffffff80 + box-shadow 0 0 0 2px #ffffff80 */
+    .up-card {
+      position: relative;
+      width: 100%;
+      background: var(--bg-elevated);
+      border-radius: var(--node-radius);
+      outline: 1px solid var(--stroke-bold);
+      box-shadow: var(--shadow-node);
+      overflow: hidden;
+      transition: outline-color 140ms ease, box-shadow 140ms ease;
+    }
+    .up-node:hover .up-card {
+      outline: 1px solid var(--stroke-hover);
+    }
+    .up-node.selected .up-card {
+      outline: 1px solid var(--stroke-focus);
+      box-shadow: 0 0 0 2px var(--stroke-focus), var(--shadow-panel);
+    }
+
+    /* 4.3 左右 '+' 端口 (_port_1z4cf_869):
+           20x20px, bg #0a0a0a, border 1.5px solid #e5e5e5, 距卡片边缘 18px，无连接短横线 */
+    .up-port {
+      position: absolute;
+      top: 50%;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--bg-base);
+      border: 1.5px solid var(--text-primary);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1;
+      opacity: 0;
+      pointer-events: none;
+      cursor: crosshair;
+      z-index: 6;
+      transition: opacity 140ms ease, transform 160ms ease, background 120ms ease, color 120ms ease;
+    }
+    .up-port.left {
+      left: -10px;
+      transform: translateY(-50%) translateX(-12px) scale(0.85);
+    }
+    .up-port.right {
+      right: -10px;
+      transform: translateY(-50%) translateX(12px) scale(0.85);
+    }
+    .up-node:hover .up-port.left,
+    .up-node.selected .up-port.left,
+    .up-port.left.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(-50%) translateX(-18px) scale(1);
+    }
+    .up-node:hover .up-port.right,
+    .up-node.selected .up-port.right,
+    .up-port.right.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(-50%) translateX(18px) scale(1);
+    }
+    .up-port:hover {
+      background: var(--cta-bg);
+      color: var(--cta-fg);
+      border-color: var(--cta-bg);
+    }
+
+    /* 4.4 顶部悬浮编辑栏 (.-u-node-bar):
+           bg rgba(23,23,23,0.75) blur(20px) saturate(150%), border 1px rgba(64,64,64,0.6),
+           border-radius 20px, height 36px, padding 3px, button hover flips #e5e5e5 / #0a0a0a */
+    .u-node-bar {
+      position: absolute;
+      bottom: calc(100% + 34px);
+      left: 50%;
+      transform: translateX(-50%) translateY(4px);
+      height: 36px;
+      padding: 3px 5px;
+      border-radius: 20px;
+      background: var(--toolbar-bg);
+      border: 1px solid var(--toolbar-border);
+      box-shadow: var(--shadow-panel);
+      backdrop-filter: blur(20px) saturate(150%);
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 140ms ease, transform 140ms ease;
+      z-index: 60;
+    }
+    .up-node.selected .u-node-bar,
+    .u-node-bar.force-show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+    .u-node-action-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 16px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: background 110ms ease, color 110ms ease;
+    }
+    .u-node-action-btn:hover {
+      background: var(--cta-bg);
+      color: var(--cta-fg);
+    }
+    .u-node-action-btn.danger:hover {
+      background: #ef4444;
+      color: #ffffff;
+    }
+    .u-bar-color-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1.5px dashed var(--text-tertiary);
+      display: inline-block;
+    }
+
+    /* =========================================================================
+       5. EXACT UPDREAM BOTTOM FLOATING COMPOSER (_panelDark + _composer)
+          bg #262626cc + blur(70px), border 1px #ffffff1a, radius 16px,
+          top-right micro controls (- 100% + ↻ ⤢), 44/48px ref slots,
+          borderless 14px prompt + inline @ref chips, borderless 32px triggers + 32px circular ↑
+       ========================================================================= */
+    .up-composer {
+      position: absolute;
+      top: calc(100% + 14px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-4px);
+      background: var(--bg-elevated-80);
+      backdrop-filter: blur(70px);
+      -webkit-backdrop-filter: blur(70px);
+      border: 1px solid var(--stroke-regular);
+      border-radius: var(--composer-radius);
+      box-shadow: var(--shadow-panel);
+      padding: 11px 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 150ms ease, transform 150ms ease;
+      z-index: 65;
+      cursor: default;
+    }
+    .up-node.selected .up-composer,
+    .up-composer.force-show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+    .composer-top-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .composer-tabs {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      font-size: 13px;
+      padding-bottom: 4px;
+    }
+    .composer-tab {
+      color: var(--text-tertiary);
+      font-weight: 500;
+      padding-bottom: 5px;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+    }
+    .composer-tab.active {
+      color: var(--text-primary);
+      border-bottom-color: var(--text-primary);
+    }
+    .composer-micro-tools {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      margin-left: auto;
+      padding-top: 2px;
+    }
+    .composer-micro-tools span { cursor: pointer; }
+    .composer-micro-tools span:hover { color: var(--text-primary); }
+
+    /* 参考图/媒体缩略图行 (44×44 视频 / 48×48 图片音频) */
+    .composer-ref-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .ref-slot-dashed {
+      width: 44px;
+      height: 44px;
+      border-radius: 8px;
+      border: 1px dashed var(--stroke-bold);
+      background: transparent;
+      color: var(--text-tertiary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease;
+    }
+    .ref-slot-dashed.lg { width: 48px; height: 48px; }
+    .ref-slot-dashed:hover { background: var(--bg-light); color: var(--text-primary); }
+    .ref-slot-sep {
+      width: 1px;
+      height: 22px;
+      background: var(--stroke-regular);
+    }
+    .ref-thumb-upstream {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: rgba(229, 229, 229, 0.05);
+      flex-shrink: 0;
+    }
+    .ref-thumb-link-badge {
+      position: absolute;
+      right: 3px;
+      bottom: 3px;
+      width: 15px;
+      height: 15px;
+      border-radius: 4px;
+      background: rgba(10, 10, 10, 0.78);
+      color: #e5e5e5;
+      font-size: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ref-thumb-dur {
+      position: absolute;
+      left: 3px;
+      bottom: 3px;
+      padding: 0 3px;
+      border-radius: 3px;
+      background: rgba(10, 10, 10, 0.78);
+      color: #e5e5e5;
+      font-size: 9px;
+      line-height: 13px;
+    }
+
+    /* 提示词编辑区 + 行内 @素材 胶囊 (复刻 step_12.png!) */
+    .composer-prompt-area {
+      width: 100%;
+      min-height: 68px;
+      max-height: 136px;
+      overflow-y: auto;
+      font-size: 13.5px;
+      line-height: 1.72;
+      color: var(--text-primary);
+      user-select: text;
+      outline: none;
+    }
+    .composer-prompt-area.placeholder {
+      color: var(--text-tertiary);
+    }
+    .composer-textarea {
+      width: 100%;
+      min-height: 68px;
+      resize: none;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 14px;
+      line-height: 1.65;
+      user-select: text;
+    }
+    .composer-textarea::placeholder { color: var(--text-tertiary); }
+
+    .inline-ref-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 6px 1px 3px;
+      margin: 0 2px;
+      border-radius: 5px;
+      background: var(--inline-chip-bg);
+      border: 1px solid var(--inline-chip-border);
+      font-size: 12px;
+      line-height: 18px;
+      color: var(--text-primary);
+      vertical-align: middle;
+    }
+    .inline-ref-mini {
+      width: 15px;
+      height: 15px;
+      border-radius: 3px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .composer-word-count {
+      text-align: right;
+      font-size: 11px;
+      color: var(--text-tertiary);
+      margin-top: -4px;
+    }
+
+    /* Composer 底部无边框透明触发条 + 圆形实心 ↑ 按钮 */
+    .composer-bottom-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 2px;
+    }
+    .composer-triggers {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .composer-select-trigger {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 13.5px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background 110ms ease;
+    }
+    .composer-select-trigger:hover { background: var(--bg-light); }
+    .composer-select-trigger .chev {
+      font-size: 11px;
+      color: var(--text-tertiary);
+    }
+    .composer-right-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .composer-icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--text-tertiary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .composer-icon-btn:hover { background: var(--bg-light); color: var(--text-primary); }
+    .composer-gen-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: var(--cta-bg);
+      color: var(--cta-fg);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: opacity 120ms ease, transform 120ms ease;
+    }
+    .composer-gen-btn:hover { opacity: 0.9; transform: scale(1.05); }
+    .composer-gen-btn.disabled { opacity: 0.42; }
+
+    /* =========================================================================
+       6. NODE BODY VARIATIONS
+       ========================================================================= */
+    /* 6.1 文字节点（280×280, 单击拖动 / 双击内联编辑） */
+    .body-text {
+      width: 100%;
+      height: 100%;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+    }
+    .body-text-view {
+      font-size: 13.5px;
+      line-height: 1.65;
+      color: var(--text-primary);
+      white-space: pre-wrap;
+      word-break: break-word;
+      flex: 1;
+    }
+    .body-text-view.placeholder { color: var(--text-tertiary); }
+    .body-text-editor {
+      width: 100%;
+      height: 100%;
+      resize: none;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 13.5px;
+      line-height: 1.65;
+      user-select: text;
+      cursor: text;
+    }
+
+    /* 6.2 媒体空态卡（复刻 step_30 / step_32 / step_34: 居中灰图标 + 单行小提示 + 实心白胶囊按钮） */
+    .body-empty-media {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px;
+      text-align: center;
+    }
+    .empty-glyph {
+      color: var(--text-tertiary);
+      opacity: 0.85;
+    }
+    .empty-caption {
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+    }
+    .empty-btn-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .up-pill-cta {
+      appearance: none;
+      border: none;
+      background: var(--cta-bg);
+      color: var(--cta-fg);
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      height: 26px;
+      padding: 0 12px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: opacity 120ms ease;
+    }
+    .up-pill-cta:hover { opacity: 0.88; }
+
+    /* 6.3 媒体满铺卡（0px padding） */
+    .body-media-fill {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    .media-corner-btn {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: none;
+      background: var(--badge-bg);
+      color: var(--badge-fg);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      cursor: pointer;
+      transition: opacity 120ms ease;
+    }
+    .up-node:hover .media-corner-btn,
+    .up-node.selected .media-corner-btn { opacity: 1; }
+    .video-play-circle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: rgba(15, 15, 17, 0.72);
+      border: 1.5px solid rgba(255, 255, 255, 0.34);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(8px);
+    }
+    .exec-status-chip {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: var(--badge-bg);
+      color: var(--badge-fg);
+      font-size: 11px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+    /* 6.4 模块节点（用户专属：上横矩形 + 下竖矩形随成员变长，1:1 融合 Updream #262626 + 8px + #ffffff80） */
+    .up-module-wrap { display: flex; flex-direction: column; align-items: flex-start; }
+    .up-module-head {
+      width: 280px;
+      min-height: 54px;
+      padding: 10px 14px;
+      background: var(--bg-elevated);
+      outline: 1px solid var(--stroke-bold);
+      border-radius: var(--node-radius) var(--node-radius) var(--node-radius) 3px;
+      box-shadow: var(--shadow-node);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: outline-color 140ms ease, box-shadow 140ms ease;
+    }
+    .up-module-shaft {
+      width: 204px;
+      margin-top: 1px;
+      padding: 9px 11px 11px;
+      background: var(--bg-elevated-subtle);
+      outline: 1px solid var(--stroke-bold);
+      border-radius: 0 0 var(--node-radius) var(--node-radius);
+      box-shadow: var(--shadow-node);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: outline-color 140ms ease, box-shadow 140ms ease;
+    }
+    .up-node:hover .up-module-head,
+    .up-node:hover .up-module-shaft { outline-color: var(--stroke-hover); }
+    .up-node.selected .up-module-head,
+    .up-node.selected .up-module-shaft {
+      outline-color: var(--stroke-focus);
+      box-shadow: 0 0 0 2px var(--stroke-focus), var(--shadow-panel);
+    }
+    .mod-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: var(--bg-light);
+      font-size: 11.5px;
+    }
+    .mod-row code { font-family: var(--font-mono); color: var(--text-primary); }
+    .mod-row span { font-size: 10.5px; color: var(--text-tertiary); }
+
+    /* 6.5 Momos.BehaviorTree 节点（14 类全语义色 + Updream #262626 哑光卡片） */
+    .bt-top-accent { height: 3px; width: 100%; }
+    .bt-body { padding: 11px 13px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .bt-row-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .bt-pill {
+      display: inline-flex;
+      align-items: center;
+      height: 20px;
+      padding: 0 7px;
+      border-radius: 5px;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+    .bt-state { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--text-secondary); }
+    .bt-kv {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: var(--bg-elevated-subtle);
+      border: 1px solid var(--stroke-regular);
+      font-size: 11px;
+    }
+    .bt-kv .k { color: var(--text-tertiary); }
+    .bt-kv .v { color: var(--text-primary); font-family: var(--font-mono); }
+
+    .bt-seq  { --bt-c: #38bdf8; --bt-bg: rgba(56,189,248,0.16); --bt-fg: #7dd3fc; }
+    .bt-sel  { --bt-c: #34d399; --bt-bg: rgba(52,211,153,0.16); --bt-fg: #6ee7b7; }
+    .bt-par  { --bt-c: #a78bfa; --bt-bg: rgba(167,139,250,0.18); --bt-fg: #c4b5fd; }
+    .bt-dec  { --bt-c: #fb923c; --bt-bg: rgba(251,146,60,0.18); --bt-fg: #fdba74; }
+    .bt-cond { --bt-c: #facc15; --bt-bg: rgba(250,204,21,0.16); --bt-fg: #fde047; }
+    .bt-act  { --bt-c: #2dd4bf; --bt-bg: rgba(45,212,191,0.16); --bt-fg: #5eead4; }
+    .bt-sub  { --bt-c: #f472b6; --bt-bg: rgba(244,114,182,0.18); --bt-fg: #f9a8d4; }
+    html[data-theme="light"] .bt-seq, html[data-theme="sepia"] .bt-seq, html[data-theme="eyecare"] .bt-seq { --bt-fg: #0369a1; }
+    html[data-theme="light"] .bt-sel, html[data-theme="sepia"] .bt-sel, html[data-theme="eyecare"] .bt-sel { --bt-fg: #047857; }
+    html[data-theme="light"] .bt-par, html[data-theme="sepia"] .bt-par, html[data-theme="eyecare"] .bt-par { --bt-fg: #6d28d9; }
+    html[data-theme="light"] .bt-dec, html[data-theme="sepia"] .bt-dec, html[data-theme="eyecare"] .bt-dec { --bt-fg: #c2410c; }
+    html[data-theme="light"] .bt-cond, html[data-theme="sepia"] .bt-cond, html[data-theme="eyecare"] .bt-cond { --bt-fg: #a16207; }
+    html[data-theme="light"] .bt-act, html[data-theme="sepia"] .bt-act, html[data-theme="eyecare"] .bt-act { --bt-fg: #0f766e; }
+    html[data-theme="light"] .bt-sub, html[data-theme="sepia"] .bt-sub, html[data-theme="eyecare"] .bt-sub { --bt-fg: #be185d; }
+
+    /* =========================================================================
+       7. RIGHT-CLICK CASCADING MENU (2级/3级)
+       ========================================================================= */
+    .up-ctx-menu {
+      position: fixed;
+      z-index: 400;
+      width: 214px;
+      padding: 6px;
+      border-radius: 14px;
+      background: var(--menu-bg);
+      border: 1px solid var(--stroke-regular);
+      box-shadow: var(--shadow-panel);
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .up-ctx-menu.open { display: flex; }
+    .up-ctx-label { font-size: 11px; color: var(--text-tertiary); padding: 6px 10px 4px; }
+    .up-ctx-sep { height: 1px; background: var(--stroke-regular); margin: 4px; }
+    .up-ctx-item {
+      position: relative;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+    .up-ctx-item:hover { background: var(--bg-light); }
+    .up-ctx-item-l { display: flex; align-items: center; gap: 9px; }
+    .up-ctx-sub {
+      position: absolute;
+      top: -6px;
+      left: calc(100% + 6px);
+      width: 206px;
+      padding: 6px;
+      border-radius: 14px;
+      background: var(--menu-bg);
+      border: 1px solid var(--stroke-regular);
+      box-shadow: var(--shadow-panel);
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .up-ctx-item:hover > .up-ctx-sub { display: flex; }
+
+    /* =========================================================================
+       8. SCROLLABLE SHOWCASE VIEWS (TAB 2 & TAB 3)
+       ========================================================================= */
+    .scroll-stage {
+      width: 100%;
+      height: 100%;
+      overflow-y: auto;
+      padding: 74px 36px 96px;
+    }
+    .showcase-wrap {
+      max-width: 1260px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 56px;
+    }
+    .sec-head h2 { font-size: 16px; font-weight: 600; margin-bottom: 5px; }
+    .sec-head p { font-size: 12.5px; color: var(--text-secondary); }
+
+    /* 逐节点选中态静态展台（每个卡片完整保留上下 EditBar + Composer 空间，零裁切！） */
+    .selected-stage-card {
+      position: relative;
+      border-radius: 16px;
+      border: 1px solid var(--stroke-regular);
+      background-color: var(--bg-base);
+      background-image: radial-gradient(circle, var(--canvas-dot) 1px, transparent 1px);
+      background-size: 24px 24px;
+      padding: 20px 24px 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .stage-badge-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .stage-tag {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--bg-light);
+      border: 1px solid var(--stroke-regular);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-primary);
+    }
+    .stage-mount {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+    }
+    .stage-mount .up-node {
+      position: relative;
+      cursor: default;
+    }
+    .stage-mount .up-composer {
+      position: relative;
+      top: auto;
+      left: auto;
+      transform: none;
+      margin-top: 14px;
+    }
+    .stage-mount .u-node-bar {
+      position: relative;
+      bottom: auto;
+      left: auto;
+      transform: none;
+      margin-bottom: 34px;
+    }
+
+    .bt-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+      gap: 36px 28px;
+    }
+    .bt-slot { padding-top: 26px; }
+    .bt-slot .up-node { position: relative; cursor: default; }
+
+    .token-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .token-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 7px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--stroke-regular);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .token-dot { width: 10px; height: 10px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.22); }
+
+    .canvas-tip {
+      position: fixed;
+      left: 16px;
+      bottom: 16px;
+      z-index: 200;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--toolbar-bg);
+      border: 1px solid var(--toolbar-border);
+      backdrop-filter: blur(16px);
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      gap: 12px;
+    }
+    .canvas-tip kbd {
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--bg-light);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <!-- 顶部导航条 -->
+  <div class="anchor-hud">
+    <div class="hud-brand"><span class="hud-dot"></span><span>Updream 样式锚定</span></div>
+    <span class="hud-sep"></span>
+    <button class="hud-btn active" data-view="selected-gallery">各节点选中态全览 (5类实测复刻)</button>
+    <button class="hud-btn" data-view="canvas">交互实景画布</button>
+    <button class="hud-btn" data-view="vibe-ext">模块 + 14类行为树矩阵</button>
+    <span class="hud-sep"></span>
+    <button class="hud-btn active" data-theme-btn="dark">深色</button>
+    <button class="hud-btn" data-theme-btn="light">浅色</button>
+    <button class="hud-btn" data-theme-btn="sepia">纸色</button>
+    <button class="hud-btn" data-theme-btn="eyecare">护眼绿</button>
+  </div>
+
+  <!-- =======================================================================
+       TAB 1 (DEFAULT): 各节点选中态全览（全部完整展开，1:1 对照 Updream 6张实测截图）
+       ======================================================================= -->
+  <div id="view-selected-gallery" class="view-panel active">
+    <div class="scroll-stage dot-bg">
+      <div class="showcase-wrap">
+        <div class="sec-head">
+          <h2>Updream 实测 5 大节点「选中态（Selected）」1:1 像素锚定</h2>
+          <p>严格提取自 Updream 生产样式表：卡片 <code>#262626</code> · 圆角 <code>8px</code> · 选中双环 <code>outline 1px + shadow 2px rgba(255,255,255,0.50)</code> · 端口 <code>20×20px #0a0a0a</code> 外偏 <code>18px</code> · 顶部 <code>36px</code> 磨砂编辑栏 · 底部 <code>#262626cc blur(70px)</code> Composer。</p>
+          <div class="token-row">
+            <span class="token-pill"><span class="token-dot" style="background:#0a0a0a"></span>--bg-base #0A0A0A</span>
+            <span class="token-pill"><span class="token-dot" style="background:#262626"></span>--bg-elevated #262626</span>
+            <span class="token-pill"><span class="token-dot" style="background:rgba(255,255,255,0.5)"></span>--stroke-focus #FFFFFF80</span>
+            <span class="token-pill"><span class="token-dot" style="background:#e5e5e5"></span>--text-primary #E5E5E5</span>
+            <span class="token-pill"><span class="token-dot" style="background:#525252"></span>--conn-stroke #525252 (2.5px)</span>
+          </div>
+        </div>
+
+        <!-- 1. 已连线视频/执行节点选中态（1:1 复刻 step_12.png） -->
+        <div class="selected-stage-card">
+          <div class="stage-badge-row">
+            <strong>① 已连线视频 / 执行节点 · 选中态（对照 Updream 视频1）</strong>
+            <span class="stage-tag">Card 356×200 · Composer 680px · 行内 @素材 胶囊 + 无边框参数栏</span>
+          </div>
+          <div class="stage-mount">
+            <div class="u-node-bar force-show">
+              <button class="u-node-action-btn"><span class="u-bar-color-dot"></span></button>
+              <button class="u-node-action-btn">▶ 运行节点</button>
+              <button class="u-node-action-btn">编辑脚本</button>
+              <button class="u-node-action-btn">复制为模板</button>
+              <button class="u-node-action-btn">预览输出</button>
+              <button class="u-node-action-btn">打开目录</button>
+              <button class="u-node-action-btn danger">删除</button>
+            </div>
+            <div class="up-node selected" style="width: 356px;">
+              <div class="up-type-label">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6.5 5.8l4 2.2-4 2.2V5.8z" fill="currentColor" stroke="none"/></svg>
+                <span class="up-label-text">视频1 · 参考图生视频</span>
+                <svg class="up-pencil" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M11.3 2.7l2 2-7.8 7.8-2.5.5.5-2.5 7.8-7.8z"/></svg>
+              </div>
+              <div class="up-port left show">+</div>
+              <div class="up-port right show">+</div>
+              <div class="up-card" style="height: 200px;">
+                <div class="body-media-fill">
+                  <svg width="100%" height="100%" viewBox="0 0 356 200" preserveAspectRatio="xMidYMid slice">
+                    <defs>
+                      <linearGradient id="g-v1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#334155"/><stop offset="55%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient>
+                      <radialGradient id="g-v1-sun" cx="68%" cy="38%" r="44%"><stop offset="0%" stop-color="#fde68a" stop-opacity="0.55"/><stop offset="100%" stop-color="#1e293b" stop-opacity="0"/></radialGradient>
+                    </defs>
+                    <rect width="356" height="200" fill="url(#g-v1)"/>
+                    <rect width="356" height="200" fill="url(#g-v1-sun)"/>
+                    <rect x="214" y="42" width="96" height="62" rx="4" fill="#f8fafc" opacity="0.88"/>
+                    <path d="M0 146 Q140 124 356 156 L356 200 L0 200 Z" fill="#0f172a" opacity="0.82"/>
+                  </svg>
+                  <span class="exec-status-chip"><span class="status-dot" style="background:#34d399"></span>已执行</span>
+                  <div class="video-play-circle"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M4.5 3.2l8.5 4.8-8.5 4.8V3.2z"/></svg></div>
+                </div>
+              </div>
+            </div>
+            <!-- 底部 Composer：完全复刻 step_12.png -->
+            <div class="up-composer force-show" style="width: 680px; max-width: 100%;">
+              <div class="composer-top-row">
+                <div class="composer-ref-strip">
+                  <button class="ref-slot-dashed" title="从画布引用">◎</button>
+                  <span class="ref-slot-sep"></span>
+                  <div class="ref-thumb-upstream" title="User.QQ.jpg">
+                    <svg width="44" height="44" viewBox="0 0 44 44"><rect width="44" height="44" fill="#e2e8f0"/><circle cx="22" cy="17" r="9" fill="#64748b"/><path d="M9 44 Q22 27 35 44 Z" fill="#334155"/></svg>
+                    <span class="ref-thumb-link-badge">🔗</span>
+                  </div>
+                  <div class="ref-thumb-upstream" title="Gemini.flash.png">
+                    <svg width="44" height="44" viewBox="0 0 44 44"><rect width="44" height="44" fill="#ede9fe"/><circle cx="22" cy="17" r="9" fill="#7c3aed"/><path d="M9 44 Q22 27 35 44 Z" fill="#4c1d95"/></svg>
+                    <span class="ref-thumb-link-badge">🔗</span>
+                  </div>
+                  <div class="ref-thumb-upstream" title="首帧.jpeg">
+                    <svg width="44" height="44" viewBox="0 0 44 44"><rect width="44" height="44" fill="#fed7aa"/><rect x="24" y="10" width="14" height="10" fill="#ffffff"/><path d="M0 32 L44 28 L44 44 L0 44 Z" fill="#78350f"/></svg>
+                    <span class="ref-thumb-link-badge">🔗</span>
+                  </div>
+                  <div class="ref-thumb-upstream" title="参数用视频.mp4">
+                    <svg width="44" height="44" viewBox="0 0 44 44"><rect width="44" height="44" fill="#1e1b4b"/><polygon points="18,14 30,21 18,28" fill="#e5e5e5"/></svg>
+                    <span class="ref-thumb-dur">28.3s</span>
+                    <span class="ref-thumb-link-badge">🔗</span>
+                  </div>
+                  <button class="ref-slot-dashed" title="上传或新增参考">+</button>
+                </div>
+                <div class="composer-micro-tools">
+                  <span>−</span><span>100%</span><span>+</span><span>↻</span><span>⤢</span>
+                </div>
+              </div>
+              <div class="composer-prompt-area" contenteditable="true" spellcheck="false">【素材绑定与基础设定】
+本视频以 <span class="inline-ref-pill"><span class="inline-ref-mini" style="background:#fdba74"></span>首帧.jpeg</span> 作为首帧参考，整体节奏参考 <span class="inline-ref-pill"><span class="inline-ref-mini" style="background:#312e81"></span>参数用视频.mp4</span> 的分镜切换与运镜轨迹；主体角色绑定为 <span class="inline-ref-pill"><span class="inline-ref-mini" style="background:#94a3b8"></span>User.QQ.jpg</span> 与 <span class="inline-ref-pill"><span class="inline-ref-mini" style="background:#8b5cf6"></span>Gemini.flash.png</span>（参考图用途完全由用户自由编排）。</div>
+              <div class="composer-bottom-bar">
+                <div class="composer-triggers">
+                  <button class="composer-select-trigger">Magi2 <span class="chev">▾</span></button>
+                  <button class="composer-select-trigger">全能参考 <span class="chev">▾</span></button>
+                  <button class="composer-select-trigger">▭ 16:9 · 30S · 1080P · 1个 <span class="chev">▾</span></button>
+                </div>
+                <div class="composer-right-actions">
+                  <button class="composer-icon-btn" title="润色">✦</button>
+                  <button class="composer-icon-btn" title="复制为参数模板">⧉</button>
+                  <button class="composer-gen-btn" title="执行节点">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.5V3.5M4 7.5l4-4 4 4"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. 文本节点选中态（1:1 复刻 step_26.png） -->
+        <div class="selected-stage-card">
+          <div class="stage-badge-row">
+            <strong>② 文本节点 · 选中态（对照 Updream 文本1）</strong>
+            <span class="stage-tag">Card 280×280 · 单击拖动 / 双击编辑 · 底部文本生成 Composer</span>
+          </div>
+          <div class="stage-mount">
+            <div class="u-node-bar force-show">
+              <button class="u-node-action-btn"><span class="u-bar-color-dot"></span></button>
+              <button class="u-node-action-btn">A-</button>
+              <button class="u-node-action-btn">A+</button>
+              <button class="u-node-action-btn">✎ 编辑</button>
+              <button class="u-node-action-btn">↓ 导出</button>
+              <button class="u-node-action-btn danger">删除</button>
+            </div>
+            <div class="up-node selected" style="width: 280px;">
+              <div class="up-type-label">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3.5h10M8 3.5v9.5"/></svg>
+                <span class="up-label-text">文本1</span>
+                <svg class="up-pencil" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M11.3 2.7l2 2-7.8 7.8-2.5.5.5-2.5 7.8-7.8z"/></svg>
+              </div>
+              <div class="up-port left show">+</div>
+              <div class="up-port right show">+</div>
+              <div class="up-card" style="height: 220px;">
+                <div class="body-text">
+                  <div class="body-text-view placeholder">双击编辑文本...（单击卡片任意区域可直接拖拽节点，不会误触编辑）</div>
+                </div>
+              </div>
+            </div>
+            <div class="up-composer force-show" style="width: 480px; max-width: 100%;">
+              <div class="composer-top-row">
+                <div style="font-size:11px; color:var(--text-tertiary);"></div>
+                <div class="composer-micro-tools"><span>−</span><span>100%</span><span>+</span><span>↻</span><span>⤢</span></div>
+              </div>
+              <textarea class="composer-textarea" placeholder="描述你想生成的文本内容..."></textarea>
+              <div class="composer-word-count">0 / 10000</div>
+              <div class="composer-bottom-bar">
+                <div class="composer-triggers">
+                  <button class="composer-select-trigger">T 文本生成 <span class="chev">▾</span></button>
+                  <button class="composer-select-trigger">DeepSeek V3.2 <span class="chev">▾</span></button>
+                </div>
+                <div class="composer-right-actions">
+                  <button class="composer-icon-btn" title="翻译">文A</button>
+                  <button class="composer-gen-btn" title="生成">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.5V3.5M4 7.5l4-4 4 4"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. 图片节点选中态（左：已有内容图片复刻 step_16；右：空白图片复刻 step_30） -->
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 28px;">
+          <!-- 3a. 已有内容图片节点选中态 -->
+          <div class="selected-stage-card">
+            <div class="stage-badge-row">
+              <strong>③a 已有内容图片节点 · 选中态（对照 step_16）</strong>
+              <span class="stage-tag">仅顶部 EditBar · 无底部 Composer · 0px 满铺</span>
+            </div>
+            <div class="stage-mount" style="padding-bottom: 18px;">
+              <div class="u-node-bar force-show">
+                <button class="u-node-action-btn"><span class="u-bar-color-dot"></span></button>
+                <button class="u-node-action-btn">替换文件</button>
+                <button class="u-node-action-btn">预览</button>
+                <button class="u-node-action-btn">打开目录</button>
+                <button class="u-node-action-btn danger">删除</button>
+              </div>
+              <div class="up-node selected" style="width: 280px;">
+                <div class="up-type-label">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2.5" width="12" height="11" rx="2"/><circle cx="5.8" cy="6" r="1.2"/><path d="M2.5 11.5l3.2-3 2.4 2.2 2.4-2.5 3 3.3"/></svg>
+                  <span class="up-label-text">首帧.jpeg</span>
+                  <svg class="up-pencil" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M11.3 2.7l2 2-7.8 7.8-2.5.5.5-2.5 7.8-7.8z"/></svg>
+                </div>
+                <div class="up-port left show">+</div>
+                <div class="up-port right show">+</div>
+                <div class="up-card" style="height: 172px;">
+                  <div class="body-media-fill">
+                    <svg width="100%" height="100%" viewBox="0 0 280 172" preserveAspectRatio="xMidYMid slice">
+                      <defs><linearGradient id="g-img" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fde68a"/><stop offset="55%" stop-color="#fca5a5"/><stop offset="100%" stop-color="#6366f1"/></linearGradient></defs>
+                      <rect width="280" height="172" fill="url(#g-img)"/>
+                      <path d="M0 120 Q95 82 180 116 T280 98 L280 172 L0 172 Z" fill="#1e1b4b" opacity="0.72"/>
+                    </svg>
+                    <button class="media-corner-btn" title="替换图片">↻</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3b. 空白新建图片节点选中态 -->
+          <div class="selected-stage-card">
+            <div class="stage-badge-row">
+              <strong>③b 空白图片节点 · 选中态（对照 step_30）</strong>
+              <span class="stage-tag">Card 200×200 · 白色实心胶囊按钮 + 生图 Composer</span>
+            </div>
+            <div class="stage-mount">
+              <div class="up-node selected" style="width: 200px; margin-top: 26px;">
+                <div class="up-type-label">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2.5" width="12" height="11" rx="2"/><circle cx="5.8" cy="6" r="1.2"/><path d="M2.5 11.5l3.2-3 2.4 2.2 2.4-2.5 3 3.3"/></svg>
+                  <span class="up-label-text">图片4</span>
+                </div>
+                <div class="up-port left show">+</div>
+                <div class="up-port right show">+</div>
+                <div class="up-card" style="height: 200px;">
+                  <div class="body-empty-media">
+                    <svg class="empty-glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>
+                    <div class="empty-caption">尝试上传图片，或下方生图</div>
+                    <div class="empty-btn-row">
+                      <button class="up-pill-cta">↑ 上传图片</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="up-composer force-show" style="width: 460px; max-width: 100%;">
+                <div class="composer-top-row">
+                  <div class="composer-tabs">
+                    <span class="composer-tab active">提示词</span>
+                    <span class="composer-tab">参数预设</span>
+                  </div>
+                  <div class="composer-micro-tools"><span>−</span><span>100%</span><span>+</span><span>↻</span><span>⤢</span></div>
+                </div>
+                <div class="composer-ref-strip">
+                  <button class="ref-slot-dashed lg">◎</button>
+                  <span class="ref-slot-sep"></span>
+                  <button class="ref-slot-dashed lg">+</button>
+                </div>
+                <textarea class="composer-textarea" style="min-height: 46px;" placeholder="描述你想生成的画面..."></textarea>
+                <div class="composer-bottom-bar">
+                  <div class="composer-triggers">
+                    <button class="composer-select-trigger">Qwen Image 3.0 Pro <span class="chev">▾</span></button>
+                    <button class="composer-select-trigger">□ 1:1 · 2K · 1张 <span class="chev">▾</span></button>
+                  </div>
+                  <div class="composer-right-actions">
+                    <button class="composer-gen-btn disabled" title="生成">
+                      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.5V3.5M4 7.5l4-4 4 4"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. 空白音频节点选中态（1:1 复刻 step_34.png） -->
+        <div class="selected-stage-card">
+          <div class="stage-badge-row">
+            <strong>④ 音频节点 · 选中态（对照 Updream 音频1 · step_34）</strong>
+            <span class="stage-tag">Card 356×160 · 多模态参考槽 (音/图/视) + 音频 Composer</span>
+          </div>
+          <div class="stage-mount">
+            <div class="up-node selected" style="width: 356px; margin-top: 26px;">
+              <div class="up-type-label">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M6 12V4.5l7-1.5v7.5"/><circle cx="4.5" cy="12" r="1.7"/><circle cx="11.5" cy="10.5" r="1.7"/></svg>
+                <span class="up-label-text">音频1</span>
+              </div>
+              <div class="up-port left show">+</div>
+              <div class="up-port right show">+</div>
+              <div class="up-card" style="height: 160px;">
+                <div class="body-empty-media">
+                  <svg class="empty-glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>
+                  <div class="empty-caption">尝试上传或生成音频</div>
+                  <div class="empty-btn-row"><button class="up-pill-cta">↑ 上传音频</button></div>
+                </div>
+              </div>
+            </div>
+            <div class="up-composer force-show" style="width: 500px; max-width: 100%;">
+              <div class="composer-top-row">
+                <span style="font-size:11.5px; color:var(--text-tertiary);">可自由连接音频 / 图片 / 视频作为多模态参考输入</span>
+                <div class="composer-micro-tools"><span>−</span><span>100%</span><span>+</span><span>↻</span><span>⤢</span></div>
+              </div>
+              <div class="composer-ref-strip">
+                <button class="ref-slot-dashed lg" title="音频参考">♪</button>
+                <span class="ref-slot-sep"></span>
+                <button class="ref-slot-dashed lg" title="图片参考">🖼</button>
+                <span class="ref-slot-sep"></span>
+                <button class="ref-slot-dashed lg" title="视频参考">▶</button>
+              </div>
+              <textarea class="composer-textarea" style="min-height: 46px;" placeholder="输入要合成的文字或语音风格描述..."></textarea>
+              <div class="composer-word-count">0 / 50000 字</div>
+              <div class="composer-bottom-bar">
+                <div class="composer-triggers">
+                  <button class="composer-select-trigger">♪ 音频生成 <span class="chev">▾</span></button>
+                  <button class="composer-select-trigger">Seed Audio 1.5 <span class="chev">▾</span></button>
+                </div>
+                <div class="composer-right-actions">
+                  <button class="composer-gen-btn" title="生成音频">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.5V3.5M4 7.5l4-4 4 4"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       TAB 2: 交互式实景画布（单击选中切换任意节点看选中态、拖拽、双击编辑文本、右键多级菜单）
+       ======================================================================= -->
+  <div id="view-canvas" class="view-panel">
+    <div id="canvas-stage" class="dot-bg">
+      <div id="world-layer">
+        <svg id="edge-layer"></svg>
+
+        <!-- 已有内容图片节点 -->
+        <div class="up-node" id="c-img" style="left: 72px; top: 108px; width: 248px;">
+          <div class="up-type-label">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2.5" width="12" height="11" rx="2"/><circle cx="5.8" cy="6" r="1.2"/><path d="M2.5 11.5l3.2-3 2.4 2.2 2.4-2.5 3 3.3"/></svg>
+            <span class="up-label-text">首帧.jpeg</span>
+            <svg class="up-pencil" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M11.3 2.7l2 2-7.8 7.8-2.5.5.5-2.5 7.8-7.8z"/></svg>
+          </div>
+          <div class="u-node-bar">
+            <button class="u-node-action-btn"><span class="u-bar-color-dot"></span></button>
+            <button class="u-node-action-btn">替换文件</button>
+            <button class="u-node-action-btn">预览</button>
+            <button class="u-node-action-btn danger">删除</button>
+          </div>
+          <div class="up-port left">+</div>
+          <div class="up-port right">+</div>
+          <div class="up-card" style="height: 148px;">
+            <div class="body-media-fill">
+              <svg width="100%" height="100%" viewBox="0 0 248 148" preserveAspectRatio="xMidYMid slice">
+                <defs><linearGradient id="cg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fde68a"/><stop offset="52%" stop-color="#f472b6"/><stop offset="100%" stop-color="#312e81"/></linearGradient></defs>
+                <rect width="248" height="148" fill="url(#cg1)"/>
+                <path d="M0 104 Q88 76 168 104 T248 88 L248 148 L0 148 Z" fill="#1e1b4b" opacity="0.78"/>
+              </svg>
+              <button class="media-corner-btn">↻</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 文字节点（单击拖动 / 双击编辑） -->
+        <div class="up-node" id="c-text" style="left: 72px; top: 318px; width: 248px;">
+          <div class="up-type-label">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3.5h10M8 3.5v9.5"/></svg>
+            <span class="up-label-text">分镜提示词</span>
+            <svg class="up-pencil" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M11.3 2.7l2 2-7.8 7.8-2.5.5.5-2.5 7.8-7.8z"/></svg>
+          </div>
+          <div class="u-node-bar">
+            <button class="u-node-action-btn"><span class="u-bar-color-dot"></span></button>
+            <button class="u-node-action-btn">A-</button>
+            <button class="u-node-action-btn">A+</button>
+            <button class="u-node-action-btn" id="c-text-edit-btn">✎ 编辑</button>
+            <button class="u-node-action-btn danger">删除</button>
+          </div>
+          <div class="up-port left">+</div>
+          <div class="up-port right">+</div>
+          <div class="up-card" style="height: 186px;">
+            <div class="body-text" id="c-text-body">
+              <div class="body-text-view" id="c-text-view">单击可随意拖拽此文字节点，双击进入画布内联编辑（按 Esc 或失焦自动退出保存）。</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 已连线视频/执行节点（默认选中） -->
+        <div class="up-node selected" id="c-exec" style="left: 446px; top: 132px; width: 356px;">
+          <div class="up-type-label">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6.5 5.8l4 2.2-4 2.2V5.8z" fill="currentColor" stroke="none"/></svg>
+            <span class="up-label-text">视频1 · 图生视频执行</span>
+            <svg class="up-pencil" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M11.3 2.7l2 2-7.8 7.8-2.5.5.5-2.5 7.8-7.8z"/></svg>
+          </div>
+          <div class="u-node-bar">
+            <button class="u-node-action-btn"><span class="u-bar-color-dot"></span></button>
+            <button class="u-node-action-btn">▶ 运行</button>
+            <button class="u-node-action-btn">编辑脚本</button>
+            <button class="u-node-action-btn">复制为模板</button>
+            <button class="u-node-action-btn danger">删除</button>
+          </div>
+          <div class="up-port left">+</div>
+          <div class="up-port right">+</div>
+          <div class="up-card" style="height: 200px;">
+            <div class="body-media-fill">
+              <svg width="100%" height="100%" viewBox="0 0 356 200" preserveAspectRatio="xMidYMid slice">
+                <rect width="356" height="200" fill="#1e293b"/>
+                <circle cx="240" cy="64" r="56" fill="#38bdf8" opacity="0.22"/>
+                <path d="M0 148 Q160 116 356 146 L356 200 L0 200 Z" fill="#0f172a"/>
+              </svg>
+              <span class="exec-status-chip"><span class="status-dot" style="background:#34d399"></span>已执行</span>
+              <div class="video-play-circle"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M4.5 3.2l8.5 4.8-8.5 4.8V3.2z"/></svg></div>
+            </div>
+          </div>
+          <div class="up-composer" style="width: 560px;">
+            <div class="composer-top-row">
+              <div class="composer-ref-strip">
+                <button class="ref-slot-dashed">◎</button>
+                <span class="ref-slot-sep"></span>
+                <div class="ref-thumb-upstream"><svg width="44" height="44"><rect width="44" height="44" fill="#f472b6"/></svg><span class="ref-thumb-link-badge">🔗</span></div>
+                <button class="ref-slot-dashed">+</button>
+              </div>
+              <div class="composer-micro-tools"><span>−</span><span>100%</span><span>+</span><span>↻</span><span>⤢</span></div>
+            </div>
+            <div class="composer-prompt-area" contenteditable="true" spellcheck="false">引用上游 <span class="inline-ref-pill"><span class="inline-ref-mini" style="background:#f472b6"></span>首帧.jpeg</span> 与 <span class="inline-ref-pill"><span class="inline-ref-mini" style="background:#525252"></span>分镜提示词</span>，生成平滑镜头。</div>
+            <div class="composer-bottom-bar">
+              <div class="composer-triggers">
+                <button class="composer-select-trigger" id="c-model-btn">Magi2 <span class="chev">▾</span></button>
+                <button class="composer-select-trigger">全能参考 <span class="chev">▾</span></button>
+                <button class="composer-select-trigger" id="c-param-btn">▭ 16:9 · 10S · 1080P <span class="chev">▾</span></button>
+              </div>
+              <div class="composer-right-actions">
+                <button class="composer-gen-btn" title="运行"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.5V3.5M4 7.5l4-4 4 4"/></svg></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 行为树组合节点 -->
+        <div class="up-node" id="c-bt" style="left: 936px; top: 108px; width: 228px;">
+          <div class="up-type-label"><span class="up-label-text">主流程顺序控制</span></div>
+          <div class="u-node-bar">
+            <button class="u-node-action-btn">▶ 触发子树</button>
+            <button class="u-node-action-btn danger">删除</button>
+          </div>
+          <div class="up-port left">+</div>
+          <div class="up-port right">+</div>
+          <div class="up-card bt-seq">
+            <div class="bt-top-accent" style="background: var(--bt-c);"></div>
+            <div class="bt-body">
+              <div class="bt-row-top">
+                <span class="bt-pill" style="background: var(--bt-bg); color: var(--bt-fg);">组合 · Sequence</span>
+                <span class="bt-state"><span class="status-dot" style="background:#34d399"></span>Success</span>
+              </div>
+              <div class="bt-kv"><span class="k">端口</span><span class="v">1 入 / N 出</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 模块节点（上横矩形 + 下竖矩形变长） -->
+        <div class="up-node" id="c-mod" style="left: 936px; top: 274px; width: 280px;">
+          <div class="up-type-label"><span class="up-label-text">分镜封装模块</span></div>
+          <div class="u-node-bar">
+            <button class="u-node-action-btn">配置成员</button>
+            <button class="u-node-action-btn">进入子画布</button>
+            <button class="u-node-action-btn danger">删除</button>
+          </div>
+          <div class="up-port left" style="top: 27px;">+</div>
+          <div class="up-port right" style="top: 27px;">+</div>
+          <div class="up-module-wrap">
+            <div class="up-module-head">
+              <div>
+                <div style="font-size:13px; font-weight:600;">ShotPipeline.canvas</div>
+                <div style="font-size:11px; color:var(--text-tertiary); margin-top:2px;">上横头 + 下竖成员区随成员增长</div>
+              </div>
+              <span style="font-size:11px; color:var(--text-tertiary); font-family:var(--font-mono);">MOD</span>
+            </div>
+            <div class="up-module-shaft">
+              <div class="mod-row"><code>in.refImage</code><span>Image</span></div>
+              <div class="mod-row"><code>in.prompt</code><span>Text</span></div>
+              <div class="mod-row"><code>out.clipMp4</code><span>Video</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="canvas-tip">
+        <span><kbd>单击</kbd> 选中节点 / 拖动</span>
+        <span><kbd>双击文字卡</kbd> 内联编辑</span>
+        <span><kbd>右键空白处</kbd> 预览二/三级级联菜单</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       TAB 3: VibeDream 专属节点（模块节点 + Momos.BehaviorTree 14类完整矩阵）
+       ======================================================================= -->
+  <div id="view-vibe-ext" class="view-panel">
+    <div class="scroll-stage dot-bg">
+      <div class="showcase-wrap">
+        <div class="sec-head">
+          <h2>Momos.BehaviorTree 完整 14 类行为树节点（5 组合 + 6 修饰 + 3 叶子）</h2>
+          <p>严格对照 <code>CSharp_Spec/BehaviorTree</code> 源码，统一遵循 Updream <code>#262626 / 8px / #ffffff80</code> 哑光体系，顶部 3px 语义色条 + 高对比暗底标签。</p>
+        </div>
+        <div class="bt-grid" id="bt-matrix"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右键二/三级级联菜单 -->
+  <div class="up-ctx-menu" id="ctx-menu">
+    <div class="up-ctx-label">添加节点</div>
+    <div class="up-ctx-item" data-spawn="text"><span class="up-ctx-item-l"><span>T</span><span>文字</span></span></div>
+    <div class="up-ctx-item">
+      <span class="up-ctx-item-l"><span>📁</span><span>文件节点</span></span><span style="color:var(--text-tertiary)">›</span>
+      <div class="up-ctx-sub">
+        <div class="up-ctx-item" data-spawn="img"><span class="up-ctx-item-l"><span>🖼</span><span>图片</span></span></div>
+        <div class="up-ctx-item" data-spawn="vid"><span class="up-ctx-item-l"><span>🎬</span><span>视频</span></span></div>
+        <div class="up-ctx-item" data-spawn="aud"><span class="up-ctx-item-l"><span>♪</span><span>音频</span></span></div>
+        <div class="up-ctx-item" data-spawn="file"><span class="up-ctx-item-l"><span>📄</span><span>通用文件</span></span></div>
+      </div>
+    </div>
+    <div class="up-ctx-item" data-spawn="exec"><span class="up-ctx-item-l"><span>⚡</span><span>执行节点</span></span></div>
+    <div class="up-ctx-item" data-spawn="mod"><span class="up-ctx-item-l"><span>▣</span><span>模块节点</span></span></div>
+    <div class="up-ctx-sep"></div>
+    <div class="up-ctx-item">
+      <span class="up-ctx-item-l"><span>🌿</span><span>行为节点</span></span><span style="color:var(--text-tertiary)">›</span>
+      <div class="up-ctx-sub">
+        <div class="up-ctx-item">
+          <span class="up-ctx-item-l"><span>☰</span><span>组合节点 (5)</span></span><span style="color:var(--text-tertiary)">›</span>
+          <div class="up-ctx-sub">
+            <div class="up-ctx-item" data-spawn="Sequence">顺序 · Sequence</div>
+            <div class="up-ctx-item" data-spawn="Selector">选择 · Selector</div>
+            <div class="up-ctx-item" data-spawn="ReactiveSequence">响应顺序 · ReactiveSeq</div>
+            <div class="up-ctx-item" data-spawn="ReactiveSelector">响应选择 · ReactiveSel</div>
+            <div class="up-ctx-item" data-spawn="Parallel">并行 · Parallel</div>
+          </div>
+        </div>
+        <div class="up-ctx-item">
+          <span class="up-ctx-item-l"><span>◈</span><span>修饰节点 (6)</span></span><span style="color:var(--text-tertiary)">›</span>
+          <div class="up-ctx-sub">
+            <div class="up-ctx-item" data-spawn="Inverter">取反 · Inverter</div>
+            <div class="up-ctx-item" data-spawn="Succeeder">恒成功 · Succeeder</div>
+            <div class="up-ctx-item" data-spawn="Failer">恒失败 · Failer</div>
+            <div class="up-ctx-item" data-spawn="Repeater">重复 · Repeater</div>
+            <div class="up-ctx-item" data-spawn="Cooldown">冷却 · Cooldown</div>
+            <div class="up-ctx-item" data-spawn="Timeout">超时 · Timeout</div>
+          </div>
+        </div>
+        <div class="up-ctx-item">
+          <span class="up-ctx-item-l"><span>✦</span><span>叶子节点 (3)</span></span><span style="color:var(--text-tertiary)">›</span>
+          <div class="up-ctx-sub">
+            <div class="up-ctx-item" data-spawn="Condition">条件 · Condition</div>
+            <div class="up-ctx-item" data-spawn="Action">动作 · Action</div>
+            <div class="up-ctx-item" data-spawn="SubTree">子树 · SubTree</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="up-ctx-item">
+      <span class="up-ctx-item-l"><span>🧩</span><span>模组节点</span></span><span style="color:var(--text-tertiary)">›</span>
+      <div class="up-ctx-sub">
+        <div class="up-ctx-item">
+          <span class="up-ctx-item-l"><span>🎬</span><span>视频创作扩展包</span></span><span style="color:var(--text-tertiary)">›</span>
+          <div class="up-ctx-sub">
+            <div class="up-ctx-item" data-spawn="v1">参考图生视频</div>
+            <div class="up-ctx-item" data-spawn="v2">首尾帧过渡</div>
+          </div>
+        </div>
+        <div class="up-ctx-item">
+          <span class="up-ctx-item-l"><span>⚙</span><span>文本批处理模组</span></span><span style="color:var(--text-tertiary)">›</span>
+          <div class="up-ctx-sub">
+            <div class="up-ctx-item" data-spawn="t1">提示词润色</div>
+            <div class="up-ctx-item" data-spawn="t2">分镜结构化</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 顶部视图 & 主题切换
+    document.querySelectorAll('[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-view]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const id = 'view-' + btn.dataset.view;
+        document.querySelectorAll('.view-panel').forEach((p) => p.classList.toggle('active', p.id === id));
+        if (btn.dataset.view === 'canvas') requestAnimationFrame(renderEdges);
+      });
+    });
+    document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-theme-btn]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.documentElement.setAttribute('data-theme', btn.dataset.themeBtn);
+      });
+    });
+
+    // Tab 2 交互画布逻辑
+    const edgeDefs = [
+      { from: 'c-img', to: 'c-exec' },
+      { from: 'c-text', to: 'c-exec' },
+      { from: 'c-exec', to: 'c-bt' },
+      { from: 'c-exec', to: 'c-mod' }
+    ];
+    const edgeSvg = document.getElementById('edge-layer');
+    const cNodes = Array.from(document.querySelectorAll('#world-layer .up-node'));
+    let selectedId = 'c-exec';
+
+    function anchor(el, side) {
+      const x = el.offsetLeft + (side === 'right' ? el.offsetWidth : 0);
+      const y = el.offsetTop + (el.id === 'c-mod' ? 27 : el.offsetHeight / 2);
+      return { x, y };
+    }
+    function renderEdges() {
+      edgeSvg.innerHTML = '';
+      for (const e of edgeDefs) {
+        const a = document.getElementById(e.from);
+        const b = document.getElementById(e.to);
+        if (!a || !b) continue;
+        const p1 = anchor(a, 'right');
+        const p2 = anchor(b, 'left');
+        const dx = Math.max(60, Math.abs(p2.x - p1.x) * 0.48);
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', `M ${p1.x} ${p1.y} C ${p1.x + dx} ${p1.y}, ${p2.x - dx} ${p2.y}, ${p2.x} ${p2.y}`);
+        path.setAttribute('class', (selectedId === e.from || selectedId === e.to) ? 'conn-path selected' : 'conn-path');
+        edgeSvg.appendChild(path);
+      }
+    }
+    function selectCanvasNode(id) {
+      selectedId = id;
+      cNodes.forEach((n) => n.classList.toggle('selected', n.id === id));
+      renderEdges();
+    }
+
+    for (const node of cNodes) {
+      node.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        if (e.target.closest('.up-composer') || e.target.closest('.u-node-bar') || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'BUTTON') {
+          e.stopPropagation();
+          return;
+        }
+        e.stopPropagation();
+        closeCtx();
+        selectCanvasNode(node.id);
+        const sx = e.clientX, sy = e.clientY, ol = node.offsetLeft, ot = node.offsetTop;
+        const move = (ev) => {
+          node.style.left = `${ol + ev.clientX - sx}px`;
+          node.style.top = `${ot + ev.clientY - sy}px`;
+          renderEdges();
+        };
+        const up = () => {
+          window.removeEventListener('pointermove', move);
+          window.removeEventListener('pointerup', up);
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+      });
+    }
+
+    const stage = document.getElementById('canvas-stage');
+    stage.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      closeCtx();
+      if (e.target === stage || e.target.id === 'world-layer') selectCanvasNode(null);
+    });
+
+    // 文字节点双击内联编辑
+    const tBody = document.getElementById('c-text-body');
+    let tVal = document.getElementById('c-text-view').textContent;
+    let tEdit = false;
+    function startTextEdit() {
+      if (tEdit) return;
+      tEdit = true;
+      tBody.innerHTML = '';
+      const ta = document.createElement('textarea');
+      ta.className = 'body-text-editor';
+      ta.value = tVal;
+      ta.addEventListener('pointerdown', (e) => e.stopPropagation());
+      ta.addEventListener('keydown', (e) => { if (e.key === 'Escape') ta.blur(); });
+      ta.addEventListener('blur', () => {
+        tVal = ta.value;
+        tEdit = false;
+        tBody.innerHTML = `<div class="body-text-view ${tVal.trim() ? '' : 'placeholder'}"></div>`;
+        tBody.querySelector('.body-text-view').textContent = tVal.trim() || '双击编辑文本...';
+      });
+      tBody.appendChild(ta);
+      ta.focus();
+    }
+    document.getElementById('c-text').addEventListener('dblclick', (e) => {
+      if (e.target.closest('.u-node-bar')) return;
+      startTextEdit();
+    });
+    document.getElementById('c-text-edit-btn').addEventListener('click', (e) => { e.stopPropagation(); startTextEdit(); });
+
+    // Composer 模型快速切换演示
+    const cModels = [
+      ['Magi2 ▾', '▭ 16:9 · 10S · 1080P ▾'],
+      ['PixVerse V6 Max ▾', '▭ 16:9 · 5S · 720P ▾'],
+      ['Veo 3.1 Fast ▾', '▭ 9:16 · 8S · 1080P ▾']
+    ];
+    let cIdx = 0;
+    document.getElementById('c-model-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      cIdx = (cIdx + 1) % cModels.length;
+      document.getElementById('c-model-btn').textContent = cModels[cIdx][0];
+      document.getElementById('c-param-btn').textContent = cModels[cIdx][1];
+    });
+
+    // 右键菜单
+    const ctx = document.getElementById('ctx-menu');
+    function closeCtx() { ctx.classList.remove('open'); }
+    stage.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      ctx.style.left = `${Math.min(e.clientX, window.innerWidth - 230)}px`;
+      ctx.style.top = `${Math.min(e.clientY, window.innerHeight - 320)}px`;
+      ctx.classList.add('open');
+    });
+    ctx.addEventListener('click', (e) => { if (e.target.closest('[data-spawn]')) closeCtx(); });
+
+    // 渲染 Tab 3: Momos.BehaviorTree 14 类完整矩阵
+    const btList = [
+      { g: '组合', n: 'Sequence', zh: '顺序执行', cls: 'bt-seq', s: 'Success', d: '#34d399', k: '端口', v: '1 入 / N 出 (有序)' },
+      { g: '组合', n: 'Selector', zh: '选择分支', cls: 'bt-sel', s: 'Success', d: '#34d399', k: '端口', v: '1 入 / N 出 (首胜)' },
+      { g: '组合', n: 'ReactiveSequence', zh: '响应顺序', cls: 'bt-seq', s: 'Running', d: '#38bdf8', k: '特性', v: '每 Tick 重检前序' },
+      { g: '组合', n: 'ReactiveSelector', zh: '响应选择', cls: 'bt-sel', s: 'Running', d: '#38bdf8', k: '特性', v: '高优打断低优' },
+      { g: '组合', n: 'Parallel', zh: '并行节点', cls: 'bt-par', s: 'Running', d: '#a78bfa', k: '策略', v: 'RequireAll / One' },
+      { g: '修饰', n: 'Inverter', zh: '结果取反', cls: 'bt-dec', s: 'Failure', d: '#f87171', k: '规则', v: 'Success ↔ Failure' },
+      { g: '修饰', n: 'Succeeder', zh: '恒成功', cls: 'bt-dec', s: 'Success', d: '#34d399', k: '规则', v: 'Always Success' },
+      { g: '修饰', n: 'Failer', zh: '恒失败', cls: 'bt-dec', s: 'Failure', d: '#f87171', k: '规则', v: 'Always Failure' },
+      { g: '修饰', n: 'Repeater', zh: '循环重复', cls: 'bt-dec', s: 'Running', d: '#38bdf8', k: 'RepeatCount', v: '3 (Max 64)' },
+      { g: '修饰', n: 'Cooldown', zh: '冷却门控', cls: 'bt-dec', s: 'Inactive', d: '#737373', k: 'DurationSec', v: '5.0s' },
+      { g: '修饰', n: 'Timeout', zh: '超时中止', cls: 'bt-dec', s: 'Aborted', d: '#fb923c', k: 'DurationSec', v: '10.0s' },
+      { g: '叶子', n: 'Condition', zh: '条件判定', cls: 'bt-cond', s: 'Success', d: '#34d399', k: 'OpName', v: 'score >= 0.8' },
+      { g: '叶子', n: 'Action', zh: '执行动作', cls: 'bt-act', s: 'Running', d: '#38bdf8', k: 'OpName', v: 'set_flag(ready)' },
+      { g: '叶子', n: 'SubTree', zh: '引用子树', cls: 'bt-sub', s: 'Inactive', d: '#737373', k: 'SubTreeId', v: 'sub_refine.json' }
+    ];
+    document.getElementById('bt-matrix').innerHTML = btList.map((b) => `
+      <div class="bt-slot">
+        <div class="up-node" style="width:100%;">
+          <div class="up-type-label"><span class="up-label-text">${b.zh}</span></div>
+          <div class="up-card ${b.cls}">
+            <div class="bt-top-accent" style="background: var(--bt-c);"></div>
+            <div class="bt-body">
+              <div class="bt-row-top">
+                <span class="bt-pill" style="background: var(--bt-bg); color: var(--bt-fg);">${b.g} · ${b.n}</span>
+                <span class="bt-state"><span class="status-dot" style="background:${b.d}"></span>${b.s}</span>
+              </div>
+              <div class="bt-kv"><span class="k">${b.k}</span><span class="v">${b.v}</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+    renderEdges();
+  </script>
+</body>
+</html>

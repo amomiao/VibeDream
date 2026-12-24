@@ -1,0 +1,43 @@
+{
+  "templateId": "video-workflow",
+  "name": "AI 视频多模态创作整合包",
+  "description": "自动启用 video-gen 模组（原视频特化方案沉淀），搭建参考图+提示词到参考生视频的推进式工作流。",
+  "category": "视频创作",
+  "requiredMods": ["core", "video-gen"],
+  "seedNodes": [
+    {
+      "refKey": "prompt",
+      "prototypeId": "core.text",
+      "title": "镜头提示词",
+      "x": 80,
+      "y": 110,
+      "textContent": "赛博雨夜街区，电影级体积光，缓慢推进镜头，高清晰度质感。"
+    },
+    {
+      "refKey": "img1",
+      "prototypeId": "core.file.image",
+      "title": "首帧参考图",
+      "x": 80,
+      "y": 340
+    },
+    {
+      "refKey": "gen_video",
+      "prototypeId": "video-gen.ref_video",
+      "title": "参考生视频节点",
+      "x": 470,
+      "y": 180
+    }
+  ],
+  "seedEdges": [
+    {
+      "sourceRefKey": "prompt",
+      "targetRefKey": "gen_video",
+      "semanticKind": "normal"
+    },
+    {
+      "sourceRefKey": "img1",
+      "targetRefKey": "gen_video",
+      "semanticKind": "normal"
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+[mod]
+id = "video-gen"
+name = "AI 视频与多模态创作模组"
+version = "2.0.0"
+author = "VibeDream"
+description = "由原 Updream 视频特化原型沉淀而来的可选模组：将通用执行容器多态为参考生视频、角色三视图与预演台节点。"
+tags = ["video", "media", "updream"]
+
+[[nodes]]
+id = "video-gen.ref_video"
+display_name = "参考生视频"
+description = "配置接收 3 张图片、1 个视频、1 段提示词文本，生成后右侧拉出视频产物小尾巴"
+category = "视频创作"
+extends = "ExecutionContainer"
+flow_mode = "PipelineDag"
+accent_color = "#8B5CF6"
+allow_tail_attachment = true
+script_kind = "PowerShell"
+inline_script = "$d = Get-Content -LiteralPath $env:VIBEDREAM_INPUT_JSON -Raw -Encoding UTF8 | ConvertFrom-Json; $msg = \"[视频管线] 已聚合 $($d.inputs.Count) 路参考输入，准备投递本地视频引擎。\"; $o = @{ outputKind='text'; title='视频生成小尾巴'; textPreview=$msg }; [System.IO.File]::WriteAllText((Join-Path $env:VIBEDREAM_OUTPUT_DIR 'run_output.json'), ($o | ConvertTo-Json), (New-Object System.Text.UTF8Encoding($false))); Write-Output $msg"
+
+[[nodes.slots]]
+id = "ref_media_1"
+name = "参考媒体 1"
+direction = "input"
+data_type = "Image"
+accept_types = ["image", "video"]
+
+[[nodes.slots]]
+id = "ref_media_2"
+name = "参考媒体 2"
+direction = "input"
+data_type = "Image"
+accept_types = ["image", "video"]
+
+[[nodes.slots]]
+id = "ref_media_3"
+name = "参考媒体 3"
+direction = "input"
+data_type = "Image"
+accept_types = ["image", "video"]
+
+[[nodes.slots]]
+id = "prompt_text"
+name = "提示词"
+direction = "input"
+data_type = "String"
+accept_types = ["text"]
+
+[[nodes]]
+id = "video-gen.storyboard_9grid"
+display_name = "九宫格分镜生成"
+description = "依据剧本与角色图生成 3x3 连续分镜图"
+category = "视频创作"
+extends = "ExecutionContainer"
+flow_mode = "PipelineDag"
+accent_color = "#6366F1"
+allow_tail_attachment = true
+script_kind = "PowerShell"
+inline_script = "Write-Output '[九宫格分镜] 已就绪，可绑定本地 ComfyUI 或外部 CLI 执行'"
+
+[[nodes.slots]]
+id = "script"
+name = "分镜脚本"
+direction = "input"
+data_type = "String"
+accept_types = ["text"]

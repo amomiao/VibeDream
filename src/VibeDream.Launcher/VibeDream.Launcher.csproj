@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>12</LangVersion>
+    <AssemblyName>VibeDreamLauncher</AssemblyName>
+    <RootNamespace>VibeDream.Launcher</RootNamespace>
+    <ApplicationIcon>Assets\vibedream.ico</ApplicationIcon>
+  </PropertyGroup>
+</Project>

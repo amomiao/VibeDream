@@ -1,0 +1,32 @@
+# .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userprefs
+TestResults/
+*.trx
+*.coverage
+
+# Node / Vite frontend
+node_modules/
+src/vibedream-web/dist/
+src/VibeDream.Desktop/wwwroot/
+
+# Python mod scripts cache
+__pycache__/
+*.pyc
+
+# Published binaries (rebuild via BuildRelease.bat or dotnet publish)
+dist/
+VibeDreamLauncher.exe
+
+# Internal VIBE development governance metadata (kept locally, excluded from public repo)
+.vibe/
+
+# Temp & OS files
+*.tmp
+*.log
+.DS_Store
+Thumbs.db

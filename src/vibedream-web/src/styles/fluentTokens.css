@@ -1,0 +1,184 @@
+/* =========================================================================
+   VibeDream Design Tokens — 1:1 锚定 Updream 实测样式表 + MDSet Studio 4 主题
+   + 真正生效的 5 域独立 DPI 缩放变量
+   ========================================================================= */
+
+:root,
+[data-theme="dark"] {
+  --vd-bg-base: #0a0a0a;
+  --vd-bg-ribbon: #171717;
+  --vd-bg-canvas: #0a0a0a;
+  --vd-bg-panel: #262626;
+  --vd-bg-elevated: #1c1c1c;
+  --vd-bg-glass: rgba(23, 23, 23, 0.78);
+  --vd-bg-glass-strong: rgba(30, 30, 30, 0.94);
+
+  /* Updream 实测工具栏与 Composer 表面 */
+  --vd-toolbar-bg: rgba(23, 23, 23, 0.78);
+  --vd-toolbar-border: rgba(64, 64, 64, 0.62);
+  --vd-composer-bg: rgba(38, 38, 38, 0.86);
+  --vd-cta-bg: #e5e5e5;
+  --vd-cta-fg: #0a0a0a;
+
+  --vd-text-primary: #e5e5e5;
+  --vd-text-secondary: #a3a3a3;
+  --vd-text-muted: #737373;
+
+  /* 严格采用中性暗灰切线 + Updream 实测描边 (#fff3 / #ffffff80) */
+  --vd-border-subtle: rgba(255, 255, 255, 0.1);
+  --vd-border-strong: rgba(255, 255, 255, 0.2);
+  --vd-node-border-normal: rgba(255, 255, 255, 0.2);
+  --vd-node-border-hover: rgba(255, 255, 255, 0.38);
+  --vd-node-border-selected: rgba(255, 255, 255, 0.5);
+  --vd-node-glow-selected: rgba(255, 255, 255, 0.5);
+
+  --vd-accent: #479ef5;
+  --vd-accent-hover: #62abf5;
+  --vd-accent-soft: rgba(71, 158, 245, 0.16);
+
+  --vd-grid-dot: rgba(255, 255, 255, 0.12);
+  --vd-edge-normal: #525252;
+  --vd-edge-selected: #e5e5e5;
+  --vd-edge-type: #479ef5;
+  --vd-edge-true: #34d399;
+  --vd-edge-false: #f87171;
+
+  --vd-shadow-glass: 0 4px 20px rgba(0, 0, 0, 0.36);
+  --vd-shadow-node: 0 6px 22px rgba(0, 0, 0, 0.34);
+  --vd-shadow-floating: 0 12px 36px rgba(0, 0, 0, 0.52);
+
+  /* 5 域独立 DPI 缩放基准（对齐 MDSet Studio） */
+  --vd-ui-scale: 1;
+  --vd-icon-size: 16px;
+  --vd-ribbon-scale: 1;
+  --vd-sidebar-font: 13px;
+  --vd-editor-font: 14px;
+}
+
+[data-theme="light"] {
+  --vd-bg-base: #f5f5f5;
+  --vd-bg-ribbon: #f5f5f5;
+  --vd-bg-canvas: #f3f2f1;
+  --vd-bg-panel: #ffffff;
+  --vd-bg-elevated: #f8fafc;
+  --vd-bg-glass: rgba(255, 255, 255, 0.88);
+  --vd-bg-glass-strong: rgba(255, 255, 255, 0.96);
+
+  --vd-toolbar-bg: rgba(255, 255, 255, 0.88);
+  --vd-toolbar-border: rgba(15, 23, 42, 0.14);
+  --vd-composer-bg: rgba(255, 255, 255, 0.92);
+  --vd-cta-bg: #171717;
+  --vd-cta-fg: #ffffff;
+
+  --vd-text-primary: #171717;
+  --vd-text-secondary: #525252;
+  --vd-text-muted: #737373;
+
+  --vd-border-subtle: rgba(15, 23, 42, 0.11);
+  --vd-border-strong: rgba(15, 23, 42, 0.2);
+  --vd-node-border-normal: rgba(15, 23, 42, 0.18);
+  --vd-node-border-hover: rgba(15, 23, 42, 0.4);
+  --vd-node-border-selected: rgba(15, 23, 42, 0.68);
+  --vd-node-glow-selected: rgba(15, 23, 42, 0.22);
+
+  --vd-accent: #0f6cbd;
+  --vd-accent-hover: #115ea3;
+  --vd-accent-soft: rgba(15, 108, 189, 0.12);
+
+  --vd-grid-dot: rgba(15, 23, 42, 0.14);
+  --vd-edge-normal: #a3a3a3;
+  --vd-edge-selected: #171717;
+  --vd-edge-type: #0f6cbd;
+  --vd-edge-true: #107c10;
+  --vd-edge-false: #c42b1c;
+
+  --vd-shadow-glass: 0 8px 24px rgba(15, 23, 42, 0.1);
+  --vd-shadow-node: 0 4px 16px rgba(15, 23, 42, 0.08);
+  --vd-shadow-floating: 0 12px 32px rgba(15, 23, 42, 0.14);
+}
+
+/* 纸色外观（对齐 MDSet Studio sepia） */
+[data-theme="sepia"] {
+  --vd-bg-base: #efece6;
+  --vd-bg-ribbon: #efece6;
+  --vd-bg-canvas: #f4eee1;
+  --vd-bg-panel: #fcf9f2;
+  --vd-bg-elevated: #f3ebdc;
+  --vd-bg-glass: rgba(251, 247, 238, 0.9);
+  --vd-bg-glass-strong: rgba(252, 249, 242, 0.97);
+
+  --vd-toolbar-bg: rgba(251, 247, 238, 0.9);
+  --vd-toolbar-border: rgba(74, 59, 44, 0.18);
+  --vd-composer-bg: rgba(252, 249, 242, 0.94);
+  --vd-cta-bg: #3b2f23;
+  --vd-cta-fg: #fcf9f2;
+
+  --vd-text-primary: #3b2f23;
+  --vd-text-secondary: #6b5744;
+  --vd-text-muted: #8c7660;
+
+  --vd-border-subtle: rgba(74, 59, 44, 0.14);
+  --vd-border-strong: rgba(74, 59, 44, 0.24);
+  --vd-node-border-normal: rgba(74, 59, 44, 0.22);
+  --vd-node-border-hover: rgba(74, 59, 44, 0.44);
+  --vd-node-border-selected: rgba(74, 59, 44, 0.72);
+  --vd-node-glow-selected: rgba(74, 59, 44, 0.24);
+
+  --vd-accent: #0f6cbd;
+  --vd-accent-hover: #115ea3;
+  --vd-accent-soft: rgba(15, 108, 189, 0.12);
+
+  --vd-grid-dot: rgba(74, 59, 44, 0.16);
+  --vd-edge-normal: #a89682;
+  --vd-edge-selected: #3b2f23;
+  --vd-edge-type: #0f6cbd;
+  --vd-edge-true: #107c10;
+  --vd-edge-false: #b82719;
+
+  --vd-shadow-glass: 0 8px 24px rgba(74, 59, 44, 0.12);
+  --vd-shadow-node: 0 4px 16px rgba(74, 59, 44, 0.09);
+  --vd-shadow-floating: 0 12px 32px rgba(74, 59, 44, 0.16);
+}
+
+/* 护眼绿外观（对齐 MDSet Studio eyecare） */
+[data-theme="eyecare"] {
+  --vd-bg-base: #dcead9;
+  --vd-bg-ribbon: #dcead9;
+  --vd-bg-canvas: #dcead9;
+  --vd-bg-panel: #edf6eb;
+  --vd-bg-elevated: #e2f0df;
+  --vd-bg-glass: rgba(237, 246, 235, 0.9);
+  --vd-bg-glass-strong: rgba(238, 247, 236, 0.97);
+
+  --vd-toolbar-bg: rgba(237, 246, 235, 0.9);
+  --vd-toolbar-border: rgba(31, 69, 41, 0.18);
+  --vd-composer-bg: rgba(237, 246, 235, 0.94);
+  --vd-cta-bg: #1c3824;
+  --vd-cta-fg: #edf6eb;
+
+  --vd-text-primary: #1c3824;
+  --vd-text-secondary: #3b6145;
+  --vd-text-muted: #608269;
+
+  --vd-border-subtle: rgba(31, 69, 41, 0.14);
+  --vd-border-strong: rgba(31, 69, 41, 0.24);
+  --vd-node-border-normal: rgba(31, 69, 41, 0.22);
+  --vd-node-border-hover: rgba(31, 69, 41, 0.44);
+  --vd-node-border-selected: rgba(31, 69, 41, 0.72);
+  --vd-node-glow-selected: rgba(31, 69, 41, 0.24);
+
+  --vd-accent: #0f6cbd;
+  --vd-accent-hover: #115ea3;
+  --vd-accent-soft: rgba(15, 108, 189, 0.13);
+
+  --vd-grid-dot: rgba(31, 69, 41, 0.16);
+  --vd-edge-normal: #7a9c82;
+  --vd-edge-selected: #1c3824;
+  --vd-edge-type: #0f6cbd;
+  --vd-edge-true: #107c10;
+  --vd-edge-false: #ba291b;
+
+  --vd-shadow-glass: 0 8px 24px rgba(24, 56, 33, 0.12);
+  --vd-shadow-node: 0 4px 16px rgba(24, 56, 33, 0.09);
+  --vd-shadow-floating: 0 12px 32px rgba(24, 56, 33, 0.16);
+}

@@ -1,0 +1,245 @@
+/* =========================================================================
+   5-Domain DPI Enforcement Rules (覆盖 Tailwind 固定字号/图标，确保滑块即时生效)
+   ========================================================================= */
+
+body {
+  font-size: calc(12px * var(--vd-ui-scale));
+}
+
+/* 1. Ribbon 缩放域 */
+#vd-ribbon {
+  font-size: calc(12px * var(--vd-ribbon-scale));
+}
+#vd-ribbon .vd-ribbon-tab-row {
+  height: calc(34px * var(--vd-ribbon-scale));
+}
+#vd-ribbon .vd-ribbon-surface-classic {
+  height: calc(84px * var(--vd-ribbon-scale));
+}
+#vd-ribbon .vd-ribbon-surface-compact {
+  height: calc(46px * var(--vd-ribbon-scale));
+}
+#vd-ribbon button,
+#vd-ribbon select {
+  font-size: calc(12px * var(--vd-ribbon-scale)) !important;
+}
+#vd-ribbon .vd-ribbon-btn-lg {
+  height: calc(54px * var(--vd-ribbon-scale));
+  min-width: calc(56px * var(--vd-ribbon-scale));
+}
+#vd-ribbon .vd-ribbon-btn-sm {
+  height: calc(30px * var(--vd-ribbon-scale));
+}
+#vd-ribbon .vd-ribbon-group-lbl {
+  font-size: calc(10.5px * var(--vd-ribbon-scale)) !important;
+}
+
+/* 2. 小图标尺寸域 */
+#vd-ribbon svg,
+#vd-statusbar svg,
+#vd-left-sidebar .vd-icon-scale svg {
+  width: var(--vd-icon-size) !important;
+  height: var(--vd-icon-size) !important;
+}
+
+/* 3. 侧边栏字号域 (Unity Inspector Style) */
+#vd-left-sidebar,
+#vd-left-sidebar button,
+#vd-left-sidebar span,
+#vd-left-sidebar input {
+  font-size: var(--vd-sidebar-font) !important;
+}
+#vd-left-sidebar .vd-tree-row {
+  min-height: calc(var(--vd-sidebar-font) + 18px);
+}
+
+/* 4. 全局界面 / 状态栏 / 浮窗缩放域 */
+#vd-statusbar {
+  height: calc(var(--vd-icon-size) + 14px);
+}
+#vd-statusbar,
+#vd-statusbar button,
+#vd-statusbar span {
+  font-size: calc(11.5px * var(--vd-ui-scale)) !important;
+}
+.vd-ui-scaled,
+.vd-ui-scaled button,
+.vd-ui-scaled input,
+.vd-ui-scaled select,
+.vd-ui-scaled p,
+.vd-ui-scaled span,
+.vd-ui-scaled div {
+  font-size: calc(12px * var(--vd-ui-scale));
+}
+.vd-ui-scaled .text-xs,
+.vd-ui-scaled .text-\[11px\],
+.vd-ui-scaled .text-\[12px\] {
+  font-size: calc(12px * var(--vd-ui-scale)) !important;
+}
+.vd-ui-scaled .text-sm {
+  font-size: calc(13.5px * var(--vd-ui-scale)) !important;
+}
+.vd-ui-scaled .text-\[10px\] {
+  font-size: calc(10.5px * var(--vd-ui-scale)) !important;
+}
+.vd-ui-scaled h1,
+.vd-ui-scaled h2 {
+  font-size: calc(16px * var(--vd-ui-scale)) !important;
+}
+
+/* 5. 节点文本与编辑器字号域 */
+.vd-editor-font {
+  font-size: var(--vd-editor-font) !important;
+}
+
+/* =========================================================================
+   Glassmorphism & Updream Canvas Shell
+   ========================================================================= */
+
+.vd-glass {
+  background: var(--vd-bg-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--vd-border-subtle);
+  box-shadow: var(--vd-shadow-glass);
+}
+
+.vd-glass-strong {
+  background: var(--vd-bg-glass-strong);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--vd-border-subtle);
+  box-shadow: var(--vd-shadow-floating);
+}
+
+.vd-canvas-viewport {
+  background-color: var(--vd-bg-canvas);
+  user-select: none;
+  touch-action: none;
+}
+
+.vd-node-shell {
+  position: absolute;
+  border-radius: 8px;
+  outline: 1px solid var(--vd-node-border-normal);
+  box-shadow: var(--vd-shadow-node);
+  transition: outline-color 140ms ease, box-shadow 140ms ease;
+}
+
+.vd-node-shell.state-b {
+  outline: 1px solid var(--vd-node-border-hover);
+  box-shadow: var(--vd-shadow-node);
+}
+
+.vd-node-shell.state-c {
+  outline: 1px solid var(--vd-node-border-selected);
+  box-shadow: 0 0 0 2px var(--vd-node-glow-selected), var(--vd-shadow-floating);
+}
+
+/* Updream 顶部悬浮编辑栏 (.-u-node-bar 1:1 复刻) */
+.vd-updream-bar {
+  height: 36px;
+  padding: 3px 5px;
+  border-radius: 20px;
+  background: var(--vd-toolbar-bg);
+  border: 1px solid var(--vd-toolbar-border);
+  box-shadow: var(--vd-shadow-glass);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+}
+
+.vd-updream-bar-btn {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 16px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--vd-text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.vd-updream-bar-btn:hover {
+  background-color: var(--vd-cta-bg);
+  color: var(--vd-cta-fg);
+}
+
+/* Updream 底部执行节点专属悬浮 Composer (_panelDark + _composer 1:1 复刻) */
+.vd-updream-composer {
+  background: var(--vd-composer-bg);
+  backdrop-filter: blur(70px);
+  -webkit-backdrop-filter: blur(70px);
+  border: 1px solid var(--vd-border-subtle);
+  border-radius: 16px;
+  box-shadow: var(--vd-shadow-floating);
+}
+
+/* Updream 24x24px 圆形 '+' 端口（配合外层 48x64px 零间隙透明热区，悬浮即可轻松命中牵线） */
+.vd-updream-port {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: var(--vd-bg-base);
+  border: 1.5px solid var(--vd-text-primary);
+  color: var(--vd-text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 110ms ease, color 110ms ease, border-color 110ms ease, transform
+    120ms ease;
+}
+
+.vd-updream-port:hover,
+.group:hover > .vd-updream-port {
+  background: var(--vd-cta-bg);
+  color: var(--vd-cta-fg);
+  border-color: var(--vd-cta-bg);
+  transform: scale(1.12);
+}
+
+@keyframes vd-edge-flow {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.vd-edge-glow-flow {
+  stroke-dasharray: 8 6;
+  animation: vd-edge-flow 0.9s linear infinite;
+  filter: drop-shadow(0 0 5px currentColor);
+}
+
+@keyframes vd-pulse-jump {
+  0% {
+    box-shadow: 0 0 0 0 rgba(71, 158, 245, 0.85);
+  }
+  50% {
+    box-shadow: 0 0 0 14px rgba(71, 158, 245, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(71, 158, 245, 0);
+  }
+}
+
+.vd-pulse-jump {
+  animation: vd-pulse-jump 1.3s ease-out forwards;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--vd-border-strong);
+  border-radius: 999px;
+}

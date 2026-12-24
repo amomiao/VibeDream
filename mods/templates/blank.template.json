@@ -1,0 +1,18 @@
+{
+  "templateId": "blank",
+  "name": "空白通用工作台",
+  "description": "仅加载 Core 核心原语包（文字/文件/执行/模块/行为），适合从零自由搭建任意工作流。",
+  "category": "基础模板",
+  "requiredMods": ["core"],
+  "seedNodes": [
+    {
+      "refKey": "note",
+      "prototypeId": "core.text",
+      "title": "工作台说明",
+      "x": 80,
+      "y": 100,
+      "textContent": "欢迎使用 VibeDream 通用节点工作台。\n- 悬浮节点展示 B 态（句柄/改名/提示描边）\n- 选中节点唤起 C 态悬浮框（边框换色与扩展功能）\n- 可在顶部「模组与模板」中启用自定义模组！"
+    }
+  ],
+  "seedEdges": []
+}
