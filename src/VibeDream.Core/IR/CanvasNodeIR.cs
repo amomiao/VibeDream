@@ -16,6 +16,9 @@ public sealed class NodeSlotIR {
     /// <summary> ConfigIR 节点绝对路径（模块节点双向写回用） </summary>
     public string? ConfigIrPath { get; set; }
 
+    /// <summary> 可选 ConfigIR 渲染微件 Tag（如 vibe.widget = "color"） </summary>
+    public string? Widget { get; set; }
+
     public bool AllowInput { get; set; }
     public bool AllowOutput { get; set; }
 
@@ -51,6 +54,10 @@ public sealed class TailOutputItemIR {
     public string? FileRelativePath { get; set; }
     public string? MimeType { get; set; }
     public string? TextPreview { get; set; }
+    public string? CompareLeftPath { get; set; }
+    public string? CompareRightPath { get; set; }
+    public string? HeatmapPath { get; set; }
+    public string? SheetMetaPath { get; set; }
 }
 
 /// <summary> 执行节点右侧“拉出小尾巴”附属产物定义（小尾巴作为发的元素连接下游） </summary>
@@ -61,6 +68,10 @@ public sealed class TailAttachmentIR {
     public string? TextPreview { get; set; }
     public string? FileRelativePath { get; set; }
     public string? MimeType { get; set; }
+    public string? CompareLeftPath { get; set; }
+    public string? CompareRightPath { get; set; }
+    public string? HeatmapPath { get; set; }
+    public string? SheetMetaPath { get; set; }
     public int ExitCode { get; set; }
     public long UpdatedAtMs { get; set; }
     public TailReceiptIR? Receipt { get; set; }

@@ -163,8 +163,6 @@ export function computeSnapAlignment(
     const xPairs: Array<[number, number]> = [
       [mLeft, sLeft],
       [mRight, sRight],
-      [mLeft, sRight],
-      [mRight, sLeft],
       [mCx, sCx],
     ];
     for (const [mVal, targetVal] of xPairs) {
@@ -184,8 +182,6 @@ export function computeSnapAlignment(
     const yPairs: Array<[number, number]> = [
       [mTop, sTop],
       [mBottom, sBottom],
-      [mTop, sBottom],
-      [mBottom, sTop],
       [mCy, sCy],
     ];
     for (const [mVal, targetVal] of yPairs) {

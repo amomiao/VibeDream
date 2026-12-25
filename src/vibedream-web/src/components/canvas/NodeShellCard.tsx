@@ -1,5 +1,5 @@
 import type { CanvasNodeIR, NodeSlotIR } from '@/bridge/contractTypes';
-import { resolveLocalAssetUrl } from '@/bridge/ipcBridge';
+import { invokeHost, resolveLocalAssetUrl } from '@/bridge/ipcBridge';
 import { TailAttachmentCard } from '@/components/canvas/TailAttachmentCard';
 import { BehaviorNodeBody } from '@/components/canvas/bodies/BehaviorNodeBody';
 import { MediaFileNodeBody } from '@/components/canvas/bodies/MediaFileNodeBody';
@@ -70,6 +70,7 @@ export function NodeShellCard({
   onContextMenu,
 }: NodeShellCardProps) {
   const updateNode = useGraphCanvasStore((s) => s.updateNode);
+  const upsertNode = useGraphCanvasStore((s) => s.upsertNode);
   const resizeNode = useGraphCanvasStore((s) => s.resizeNode);
   const commitUndoPoint = useGraphCanvasStore((s) => s.commitUndoPoint);
   const setHoveredNode = useGraphCanvasStore((s) => s.setHoveredNode);
@@ -81,6 +82,7 @@ export function NodeShellCard({
   const setExecConfigNodeId = useWorkspaceUiStore((s) => s.setExecConfigNodeId);
   const setExecLogNodeId = useWorkspaceUiStore((s) => s.setExecLogNodeId);
   const setModuleIrNodeId = useWorkspaceUiStore((s) => s.setModuleIrNodeId);
+  const pushToast = useWorkspaceUiStore((s) => s.pushToast);
 
   const [renaming, setRenaming] = useState(false);
   const [titleDraft, setTitleDraft] = useState(node.title);
@@ -120,8 +122,23 @@ export function NodeShellCard({
     const sy = e.clientY;
     const sw = node.width;
     const sh = node.height;
+    const lockAspect =
+      node.primitiveKind === 'fileContainer' &&
+      (node.fileSubKind === 'image' || node.fileSubKind === 'video');
+    const ratio = sw / Math.max(1, sh);
     const onMove = (ev: PointerEvent) => {
-      resizeNode(node.nodeId, sw + (ev.clientX - sx) / zoom, sh + (ev.clientY - sy) / zoom);
+      const dw = (ev.clientX - sx) / zoom;
+      const dh = (ev.clientY - sy) / zoom;
+      if (lockAspect) {
+        const nextW = Math.max(
+          120,
+          Math.abs(dw) >= Math.abs(dh * ratio) ? sw + dw : (sh + dh) * ratio,
+        );
+        const nextH = Math.max(110, nextW / ratio);
+        resizeNode(node.nodeId, nextW, nextH);
+      } else {
+        resizeNode(node.nodeId, sw + dw, sh + dh);
+      }
     };
     const cleanup = () => {
       target.removeEventListener('pointermove', onMove);
@@ -148,11 +165,24 @@ export function NodeShellCard({
     return Type;
   })();
 
-  const isTextLike =
-    node.primitiveKind === 'textContainer' ||
-    (node.primitiveKind === 'fileContainer' &&
-      (node.fileSubKind === 'text' || node.fileSubKind === 'code'));
+  const isFileTextNode =
+    node.primitiveKind === 'fileContainer' &&
+    (node.fileSubKind === 'text' || node.fileSubKind === 'code');
+  const isPureTextNode = node.primitiveKind === 'textContainer';
+  const isTextLike = isPureTextNode || isFileTextNode;
   const isModule = node.primitiveKind === 'moduleContainer';
+
+  const handleRefreshFileContent = async () => {
+    try {
+      const updated = await invokeHost<CanvasNodeIR>('file.refreshNode', { nodeId: node.nodeId });
+      if (updated?.nodeId) {
+        upsertNode(updated);
+        pushToast(`已从磁盘刷新「${updated.title}」内容`, 'success');
+      }
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : '刷新文件内容失败', 'error');
+    }
+  };
 
   const execStatus = EXEC_STATUS_MAP[node.executionState] ?? EXEC_STATUS_MAP.inactive;
   const presets =
@@ -245,20 +275,38 @@ export function NodeShellCard({
         )}
       </div>
 
-      {/* State B: Replace Local File Corner Icon (for FileContainer) */}
+      {/* State B: Replace / Refresh Local File Corner Icons (for FileContainer) */}
       {showStateB && node.primitiveKind === 'fileContainer' && (
-        <button
-          type="button"
-          title="替换本地文件"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            onRequestBindFile(node.nodeId);
-          }}
-          className="absolute top-2 left-2 z-30 w-6 h-6 rounded-md bg-black/75 hover:bg-brand text-white flex items-center justify-center backdrop-blur"
-        >
-          <RefreshCw className="w-3 h-3" />
-        </button>
+        <div className="absolute top-2 left-2 z-30 flex items-center gap-1">
+          <button
+            type="button"
+            title="替换本地文件"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onRequestBindFile(node.nodeId);
+            }}
+            className="h-6 px-1.5 rounded-md bg-black/75 hover:bg-brand text-white text-[10px] flex items-center gap-1 backdrop-blur"
+          >
+            <FileCode2 className="w-3 h-3" />
+            <span>替换</span>
+          </button>
+          {node.filePath && (
+            <button
+              type="button"
+              title="手动从磁盘刷新文件内容"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                void handleRefreshFileContent();
+              }}
+              className="h-6 px-1.5 rounded-md bg-black/75 hover:bg-emerald-600 text-white text-[10px] flex items-center gap-1 backdrop-blur"
+            >
+              <RefreshCw className="w-3 h-3" />
+              <span>刷新</span>
+            </button>
+          )}
+        </div>
       )}
 
       {/* State B: Oversized Zero-Gap Hit Zone (64x96px, z-70 above all edges) wrapping '+' Port */}
@@ -301,15 +349,24 @@ export function NodeShellCard({
         }
       >
         {isTextLike ? (
-          /* Text Node: Clean display without redundant default placeholder; double-click edits inline */
+          /* 文件/文本节点：文件型文本节点只读（支持左上角手动刷新），纯文字节点双击编辑 */
           <div
             onDoubleClick={(e) => {
+              if (isFileTextNode) return;
               e.stopPropagation();
               setEditingText(true);
             }}
-            className="flex-1 min-h-0 flex flex-col p-3.5"
+            className="flex-1 min-h-0 flex flex-col p-3.5 relative"
           >
-            {editingText ? (
+            {isFileTextNode && (
+              <div className="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-line-subtle text-[10px] text-ink-muted shrink-0">
+                <span className="truncate font-mono">{node.filePath || '本地文本文件'}</span>
+                <span className="px-1.5 py-0.2 rounded bg-surface-elevated border border-line-subtle shrink-0">
+                  只读
+                </span>
+              </div>
+            )}
+            {editingText && !isFileTextNode ? (
               <textarea
                 value={node.textContent === '双击编辑文本...' ? '' : node.textContent}
                 autoFocus
@@ -327,23 +384,34 @@ export function NodeShellCard({
               />
             ) : (
               <div
+                onWheel={(e) => {
+                  if (e.currentTarget.scrollHeight > e.currentTarget.clientHeight) {
+                    e.stopPropagation();
+                  }
+                }}
                 style={{
                   fontSize: `calc(var(--vd-editor-font) + ${(node.fontSize || 13) - 13}px)`,
                 }}
-                className="flex-1 min-h-0 w-full overflow-hidden whitespace-pre-wrap break-words leading-relaxed select-none text-ink-primary"
+                className={`flex-1 min-h-0 w-full whitespace-pre-wrap break-words leading-relaxed text-ink-primary ${
+                  isFileTextNode
+                    ? 'overflow-y-auto select-text font-mono text-[11.5px]'
+                    : 'overflow-hidden select-none'
+                }`}
               >
                 {node.textContent === '双击编辑文本...' ? '' : node.textContent}
               </div>
             )}
           </div>
         ) : node.primitiveKind === 'fileContainer' ? (
-          <MediaFileNodeBody node={node} onRequestBindFile={onRequestBindFile} />
+          <MediaFileNodeBody node={node} zoom={zoom} onRequestBindFile={onRequestBindFile} />
         ) : isModule ? (
           <ModuleNodeBody
             node={node}
             selected={selected}
             hovered={hovered}
             showPorts={showStateB}
+            onStartHeaderConnect={(e, n) => onStartConnect(e, n, { semantic: 'normal' })}
+            onCompleteHeaderConnect={(nid) => onCompleteConnect(nid)}
             onStartSlotConnect={(e, n, slot: NodeSlotIR) =>
               onStartConnect(e, n, {
                 sourceSlotId: slot.slotId,
@@ -381,7 +449,7 @@ export function NodeShellCard({
                 draggable={false}
                 decoding="async"
                 loading="lazy"
-                className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                className="absolute inset-0 w-full h-full object-contain bg-black/35 pointer-events-none"
               />
             ) : execTailVideo ? (
               <video
@@ -400,7 +468,7 @@ export function NodeShellCard({
                     }
                   }
                 }}
-                className="absolute inset-0 w-full h-full object-cover pointer-events-none opacity-85"
+                className="absolute inset-0 w-full h-full object-contain bg-black/60 pointer-events-none opacity-90"
               />
             ) : null}
 

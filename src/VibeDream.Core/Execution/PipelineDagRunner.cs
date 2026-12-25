@@ -62,6 +62,16 @@ public sealed class PipelineDagRunner {
             ? BTExecutionState.Success
             : (ct.IsCancellationRequested ? BTExecutionState.Aborted : BTExecutionState.Failure);
 
+        // 门禁/执行节点回执自动写入画布黑板（驱动下游 BehaviorContainer Condition 自动路由）
+        if (result.BlackboardWrites is { Count: > 0 }) {
+            graph.Blackboard ??= new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, string> kv in result.BlackboardWrites) {
+                if (!string.IsNullOrWhiteSpace(kv.Key)) {
+                    graph.Blackboard[kv.Key] = kv.Value ?? string.Empty;
+                }
+            }
+        }
+
         if (result.Succeeded && result.Tail != null) {
             node.TailHistory ??= new List<TailAttachmentIR>();
             node.TailHistory.Add(result.Tail);
@@ -187,9 +197,18 @@ public sealed class PipelineDagRunner {
                 }
             }
             else if (src.PrimitiveKind == NodePrimitiveKind.ModuleContainer) {
-                NodeSlotIR? slot = src.Slots.FirstOrDefault(s => s.SlotId == edge.SourceSlotId);
-                kind = slot?.DataType ?? "Object";
-                textVal = slot != null ? $"{slot.Name}={slot.ValuePreview}" : src.BuildExplainablePrompt();
+                NodeSlotIR? slot = !string.IsNullOrWhiteSpace(edge.SourceSlotId)
+                    ? src.Slots.FirstOrDefault(s => s.SlotId == edge.SourceSlotId)
+                    : null;
+                if (slot != null) {
+                    kind = slot.DataType;
+                    textVal = $"{slot.Name}={slot.ValuePreview}";
+                }
+                else {
+                    // 模块大头连线仅作结构指向，不向下游提供数据内容
+                    kind = "reference";
+                    textVal = string.Empty;
+                }
             }
 
             payload.Inputs.Add(new ExecutionInputItem {

@@ -7,19 +7,32 @@ import { useEffect, useRef, useState } from 'react';
 
 interface MediaFileNodeBodyProps {
   node: CanvasNodeIR;
+  zoom?: number;
   onRequestBindFile: (nodeId: string) => void;
 }
 
 /**
  * 文件容器多态渲染体：
  * - 外层容器绝不阻断 pointerdown，确保图片/视频/音乐节点均可在画布上顺畅拖拽；
- * - 仅在具体交互控件（按钮、滑块、声波寻址条）上阻止冒泡。
+ * - 图片按当前节点显示像素动态分级解锁画质（小窗轻量缩略图 → 拉伸放大自动切换高清/原图）；
+ * - 图片/视频默认采用 object-contain 按长边完整展示，不裁切画面。
  */
-export function MediaFileNodeBody({ node, onRequestBindFile }: MediaFileNodeBodyProps) {
-  const mediaUrl = resolveLocalAssetUrl(
-    node.filePath,
-    node.fileSubKind === 'image' ? 720 : undefined,
-  );
+export function MediaFileNodeBody({ node, zoom = 1, onRequestBindFile }: MediaFileNodeBodyProps) {
+  const imageQualityTier = (() => {
+    if (node.fileSubKind !== 'image') return undefined;
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    const displayPx = Math.max(node.width, node.height) * Math.max(0.5, zoom) * dpr;
+    if (displayPx <= 420) return 480;
+    if (displayPx <= 860) return 960;
+    if (displayPx <= 1500) return 1600;
+    return undefined; // 超过 1500px 自动解锁无损原图画质
+  })();
+
+  const baseMediaUrl = resolveLocalAssetUrl(node.filePath, imageQualityTier);
+  const mediaUrl =
+    baseMediaUrl && node.sourceFileHash
+      ? `${baseMediaUrl}${baseMediaUrl.includes('?') ? '&' : '?'}v=${node.sourceFileHash.slice(0, 8)}`
+      : baseMediaUrl;
   const resizeNode = useGraphCanvasStore((s) => s.resizeNode);
   const lastAutoSizedPathRef = useRef<string | null>(null);
 
@@ -27,16 +40,11 @@ export function MediaFileNodeBody({ node, onRequestBindFile }: MediaFileNodeBody
     if (!node.filePath || natW <= 0 || natH <= 0) return;
     if (lastAutoSizedPathRef.current === node.filePath) return;
     lastAutoSizedPathRef.current = node.filePath;
+    // 仅在节点仍为初始默认尺寸 (280x190) 时按素材比例自适应一次，绝不覆盖用户手动拉伸并保存后的尺寸
+    const isDefaultSize = Math.abs(node.width - 280) <= 4 && Math.abs(node.height - 190) <= 4;
+    if (!isDefaultSize) return;
     const { width, height } = computeMediaLockedSize(natW, natH, 360);
-    const curRatio = node.width / Math.max(1, node.height);
-    const targetRatio = width / Math.max(1, height);
-    if (
-      Math.abs(curRatio - targetRatio) > 0.06 ||
-      Math.abs(node.width - width) > 24 ||
-      Math.abs(node.height - height) > 24
-    ) {
-      resizeNode(node.nodeId, width, height);
-    }
+    resizeNode(node.nodeId, width, height);
   };
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -167,7 +175,7 @@ export function MediaFileNodeBody({ node, onRequestBindFile }: MediaFileNodeBody
 
   if (node.fileSubKind === 'image') {
     return (
-      <div className="flex-1 min-h-0 w-full bg-surface-base relative overflow-hidden">
+      <div className="flex-1 min-h-0 w-full bg-surface-base relative overflow-hidden flex items-center justify-center">
         <img
           src={mediaUrl}
           alt={node.title}
@@ -175,7 +183,7 @@ export function MediaFileNodeBody({ node, onRequestBindFile }: MediaFileNodeBody
           onLoad={(e) => {
             applyAuthoritativeSize(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight);
           }}
-          className="w-full h-full object-cover select-none pointer-events-none"
+          className="w-full h-full object-contain select-none pointer-events-none"
         />
       </div>
     );
@@ -204,7 +212,7 @@ export function MediaFileNodeBody({ node, onRequestBindFile }: MediaFileNodeBody
           }}
           onTimeUpdate={(e) => setVideoTime(e.currentTarget.currentTime)}
           onEnded={() => setVideoPlaying(false)}
-          className="w-full h-full object-cover pointer-events-none"
+          className="w-full h-full object-contain pointer-events-none"
         />
         {!videoPlaying && (
           <button

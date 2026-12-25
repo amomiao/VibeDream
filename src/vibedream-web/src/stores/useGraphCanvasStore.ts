@@ -84,6 +84,11 @@ interface GraphCanvasState {
   openWorkspace: (dir?: string) => Promise<void>;
   selectCanvas: (canvasId: string) => Promise<void>;
   createCanvas: (title: string, parentCanvasId?: string) => Promise<void>;
+  mountTemplateCanvas: (
+    templateId: string,
+    title?: string,
+    parentCanvasId?: string,
+  ) => Promise<void>;
   renameCanvas: (canvasId: string, title: string) => Promise<void>;
   deleteCanvas: (canvasId: string) => Promise<void>;
   addCanvasAsModuleNode: (canvasId: string, x?: number, y?: number) => Promise<CanvasNodeIR | null>;
@@ -254,6 +259,16 @@ export const useGraphCanvasStore = create<GraphCanvasState>((set, get) => {
 
     createCanvas: async (title, parentCanvasId) => {
       const ws = await invokeHost<WorkspacePayload>('canvas.create', {
+        title,
+        parentCanvasId,
+        graph: get().graph,
+      });
+      if (ws) get().applyWorkspacePayload(ws);
+    },
+
+    mountTemplateCanvas: async (templateId, title, parentCanvasId) => {
+      const ws = await invokeHost<WorkspacePayload>('canvas.mountTemplate', {
+        templateId,
         title,
         parentCanvasId,
         graph: get().graph,

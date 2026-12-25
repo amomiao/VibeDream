@@ -244,10 +244,11 @@ public sealed class ShellProcessDriver : IExecutionDriver {
             JobId = observedJobId
         };
 
+        Dictionary<string, string>? blackboardWrites = ReadBlackboardWritesFromOutput(outputDir);
         TailAttachmentIR? tail = ok
             ? BuildTailFromOutput(outputDir, payload.WorkspaceRoot, node, stdout, proc.ExitCode, autoReceipt)
             : null;
-        return new ExecutionRunResult(ok, proc.ExitCode, stdout, stderr, tail);
+        return new ExecutionRunResult(ok, proc.ExitCode, stdout, stderr, tail, blackboardWrites);
     }
 
     /// <summary> 解析 stdout 中的标准结构化进度行：VIBEDREAM_PROGRESS:{"percent":42,"stage":"sampling",...} </summary>
@@ -505,6 +506,10 @@ public sealed class ShellProcessDriver : IExecutionDriver {
                 string title = root.TryGetProperty("title", out JsonElement tEl) ? (tEl.GetString() ?? $"{node.Title} 产物") : $"{node.Title} 产物";
                 string? preview = root.TryGetProperty("textPreview", out JsonElement pEl) ? pEl.GetString() : stdout;
                 string? mime = root.TryGetProperty("mimeType", out JsonElement mEl) ? mEl.GetString() : null;
+                string? cmpLeft = root.TryGetProperty("compareLeftPath", out JsonElement clEl) ? clEl.GetString() : null;
+                string? cmpRight = root.TryGetProperty("compareRightPath", out JsonElement crEl) ? crEl.GetString() : null;
+                string? heatmap = root.TryGetProperty("heatmapPath", out JsonElement hmEl) ? hmEl.GetString() : null;
+                string? sheetMeta = root.TryGetProperty("sheetMetaPath", out JsonElement smEl) ? smEl.GetString() : null;
 
                 TailReceiptIR receipt = MergeReceipt(root, autoReceipt);
                 List<TailOutputItemIR> outputs = ParseTailOutputs(root);
@@ -516,6 +521,10 @@ public sealed class ShellProcessDriver : IExecutionDriver {
                     TextPreview = preview,
                     FileRelativePath = fileRel,
                     MimeType = mime,
+                    CompareLeftPath = cmpLeft,
+                    CompareRightPath = cmpRight,
+                    HeatmapPath = heatmap,
+                    SheetMetaPath = sheetMeta,
                     ExitCode = exitCode,
                     UpdatedAtMs = now,
                     Receipt = receipt,
@@ -577,16 +586,52 @@ public sealed class ShellProcessDriver : IExecutionDriver {
                 : outId;
             string? mime = item.TryGetProperty("mimeType", out JsonElement mEl) ? mEl.GetString() : null;
             string? preview = item.TryGetProperty("textPreview", out JsonElement pEl) ? pEl.GetString() : null;
+            string? cmpLeft = item.TryGetProperty("compareLeftPath", out JsonElement clEl) ? clEl.GetString() : null;
+            string? cmpRight = item.TryGetProperty("compareRightPath", out JsonElement crEl) ? crEl.GetString() : null;
+            string? heatmap = item.TryGetProperty("heatmapPath", out JsonElement hmEl) ? hmEl.GetString() : null;
+            string? sheetMeta = item.TryGetProperty("sheetMetaPath", out JsonElement smEl) ? smEl.GetString() : null;
             list.Add(new TailOutputItemIR {
                 OutputId = outId,
                 Label = label,
                 OutputKind = kind,
                 FileRelativePath = fileRel,
                 MimeType = mime,
-                TextPreview = preview
+                TextPreview = preview,
+                CompareLeftPath = cmpLeft,
+                CompareRightPath = cmpRight,
+                HeatmapPath = heatmap,
+                SheetMetaPath = sheetMeta
             });
         }
         return list;
+    }
+
+    private static Dictionary<string, string>? ReadBlackboardWritesFromOutput(string outputDir) {
+        string manifestPath = Path.Combine(outputDir, "run_output.json");
+        if (!File.Exists(manifestPath)) return null;
+        try {
+            using JsonDocument doc = JsonDocument.Parse(VibeJsonDefaults.ReadTextUtf8(manifestPath));
+            JsonElement root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("blackboardWrites", out JsonElement bbEl)
+                || bbEl.ValueKind != JsonValueKind.Object) {
+                return null;
+            }
+            Dictionary<string, string> writes = new(StringComparer.Ordinal);
+            foreach (JsonProperty prop in bbEl.EnumerateObject()) {
+                writes[prop.Name] = prop.Value.ValueKind switch {
+                    JsonValueKind.String => prop.Value.GetString() ?? string.Empty,
+                    JsonValueKind.True => "true",
+                    JsonValueKind.False => "false",
+                    JsonValueKind.Null => string.Empty,
+                    _ => prop.Value.GetRawText()
+                };
+            }
+            return writes.Count > 0 ? writes : null;
+        }
+        catch {
+            return null;
+        }
     }
 
     private static TailReceiptIR MergeReceipt(JsonElement root, TailReceiptIR auto) {

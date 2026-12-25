@@ -37,6 +37,7 @@ export interface NodeSlotIR {
   dataType: string;
   valuePreview?: string;
   configIrPath?: string;
+  widget?: string;
   allowInput: boolean;
   allowOutput: boolean;
   acceptTypes: string[];
@@ -66,6 +67,10 @@ export interface TailOutputItemIR {
   fileRelativePath?: string;
   mimeType?: string;
   textPreview?: string;
+  compareLeftPath?: string;
+  compareRightPath?: string;
+  heatmapPath?: string;
+  sheetMetaPath?: string;
 }
 
 export interface TailAttachmentIR {
@@ -75,6 +80,10 @@ export interface TailAttachmentIR {
   textPreview?: string;
   fileRelativePath?: string;
   mimeType?: string;
+  compareLeftPath?: string;
+  compareRightPath?: string;
+  heatmapPath?: string;
+  sheetMetaPath?: string;
   exitCode: number;
   updatedAtMs: number;
   receipt?: TailReceiptIR;

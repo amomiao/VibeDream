@@ -30,6 +30,7 @@ export function ModuleConfigIrModal() {
 
   const [mode, setMode] = useState<'visual' | 'source'>('visual');
   const [titleDraft, setTitleDraft] = useState('');
+  const [summaryDraft, setSummaryDraft] = useState('');
   const [slots, setSlots] = useState<NodeSlotIR[]>([]);
   const [irText, setIrText] = useState('');
   const [error, setError] = useState('');
@@ -39,6 +40,13 @@ export function ModuleConfigIrModal() {
     setMode('visual');
     setError('');
     setTitleDraft(node.title);
+    const cleaned =
+      node.summary &&
+      !node.summary.includes('文本大头') &&
+      !node.summary.includes('ConfigIR 结构条目')
+        ? node.summary
+        : '';
+    setSummaryDraft(cleaned);
     setSlots(structuredClone(node.slots));
     void invokeHost<{ irText: string }>('moduleIr.read', { nodeId })
       .then((res) => setIrText(res.irText || ''))
@@ -72,6 +80,7 @@ export function ModuleConfigIrModal() {
           {
             nodeId,
             title: titleDraft.trim() || node.title,
+            summary: summaryDraft.trim(),
             slots,
           },
         );
@@ -79,6 +88,7 @@ export function ModuleConfigIrModal() {
           nodeId,
           {
             title: titleDraft.trim() || node.title,
+            summary: summaryDraft.trim(),
             slots: res?.node?.slots ?? slots,
             configIrFilePath: res?.node?.configIrFilePath ?? node.configIrFilePath,
           },
@@ -150,13 +160,24 @@ export function ModuleConfigIrModal() {
         <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
           {mode === 'visual' ? (
             <>
-              <div className="flex items-center gap-3">
-                <span className="text-ink-secondary shrink-0">模块名称</span>
-                <input
-                  value={titleDraft}
-                  onChange={(e) => setTitleDraft(e.target.value)}
-                  className="flex-1 rounded-lg bg-surface-elevated border border-line-subtle px-3 py-1.5 text-ink-primary outline-none focus:border-brand"
-                />
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-3">
+                  <span className="text-ink-secondary shrink-0 w-16">模块名称</span>
+                  <input
+                    value={titleDraft}
+                    onChange={(e) => setTitleDraft(e.target.value)}
+                    className="flex-1 rounded-lg bg-surface-elevated border border-line-subtle px-3 py-1.5 text-ink-primary outline-none focus:border-brand"
+                  />
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-ink-secondary shrink-0 w-16">模块简介</span>
+                  <input
+                    value={summaryDraft}
+                    placeholder="可选：填写此模块的用途简介（显示在模块大头下方）"
+                    onChange={(e) => setSummaryDraft(e.target.value)}
+                    className="flex-1 rounded-lg bg-surface-elevated border border-line-subtle px-3 py-1.5 text-ink-primary outline-none focus:border-brand"
+                  />
+                </div>
               </div>
 
               <div className="flex items-center justify-between pt-1">

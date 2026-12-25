@@ -1,10 +1,30 @@
 import type { CanvasNodeIR, TailAttachmentIR } from '@/bridge/contractTypes';
-import { resolveLocalAssetUrl } from '@/bridge/ipcBridge';
+import { invokeHost, resolveLocalAssetUrl } from '@/bridge/ipcBridge';
 import { useGraphCanvasStore } from '@/stores/useGraphCanvasStore';
 import { useWorkspaceUiStore } from '@/stores/useWorkspaceUiStore';
-import { Check, ChevronDown, Expand, FileOutput, Layers, Plus, X } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  Crosshair,
+  Expand,
+  FileOutput,
+  Flame,
+  Layers,
+  Plus,
+  X,
+} from 'lucide-react';
 import type React from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+
+interface ContactSheetCellMeta {
+  name: string;
+  width?: number;
+  height?: number;
+  chosenFrame?: number;
+  pivot?: { x: number; y: number };
+  col?: number;
+  row?: number;
+}
 
 interface TailAttachmentCardProps {
   parentNode: CanvasNodeIR;
@@ -16,9 +36,269 @@ interface TailAttachmentCardProps {
   ) => void;
 }
 
+/** 双图卷帘对比小尾巴视图（领域无关协议：compare-slider） */
+function CompareSliderPreview({
+  leftUrl,
+  rightUrl,
+  heatmapUrl,
+  title,
+}: {
+  leftUrl: string;
+  rightUrl: string;
+  heatmapUrl?: string;
+  title: string;
+}) {
+  const [split, setSplit] = useState(50);
+  const [showHeatmap, setShowHeatmap] = useState(false);
+
+  return (
+    <div className="space-y-1.5">
+      <div className="relative w-full h-36 rounded-md overflow-hidden bg-black border border-line-subtle select-none">
+        <img
+          src={rightUrl}
+          alt={`${title} 右图`}
+          draggable={false}
+          className="absolute inset-0 w-full h-full object-contain pointer-events-none"
+        />
+        <img
+          src={leftUrl}
+          alt={`${title} 左图`}
+          draggable={false}
+          style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
+          className="absolute inset-0 w-full h-full object-contain pointer-events-none"
+        />
+        {showHeatmap && heatmapUrl && (
+          <img
+            src={heatmapUrl}
+            alt="差异热力图"
+            draggable={false}
+            className="absolute inset-0 w-full h-full object-contain pointer-events-none opacity-65 mix-blend-screen"
+          />
+        )}
+        {/* Vertical split hairline */}
+        <div
+          style={{ left: `${split}%` }}
+          className="absolute top-0 bottom-0 w-0.5 bg-white/90 shadow pointer-events-none"
+        >
+          <span className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-white text-black text-[9px] font-bold flex items-center justify-center shadow">
+            ⇔
+          </span>
+        </div>
+        <span className="absolute left-1 top-1 px-1 rounded bg-black/70 text-[9px] text-white pointer-events-none">
+          基准
+        </span>
+        <span className="absolute right-1 top-1 px-1 rounded bg-black/70 text-[9px] text-white pointer-events-none">
+          实机
+        </span>
+      </div>
+
+      <div className="flex items-center gap-1.5">
+        <input
+          type="range"
+          min={0}
+          max={100}
+          value={split}
+          onChange={(e) => setSplit(Number(e.target.value))}
+          className="flex-1 h-1.5 accent-brand cursor-ew-resize"
+          title="拖动卷帘对比基准图与实机图"
+        />
+        {heatmapUrl && (
+          <button
+            type="button"
+            onClick={() => setShowHeatmap((v) => !v)}
+            className={`h-5 px-1.5 rounded text-[9.5px] inline-flex items-center gap-0.5 border shrink-0 transition-colors ${
+              showHeatmap
+                ? 'border-rose-500 bg-rose-600 text-white font-semibold'
+                : 'border-line-subtle bg-surface-elevated text-ink-secondary hover:text-ink-primary'
+            }`}
+            title="叠加差异热力层"
+          >
+            <Flame className="w-2.5 h-2.5" />
+            热力层
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** 网格审图小尾巴视图（领域无关协议：contact-sheet） */
+function ContactSheetPreview({
+  imageUrl,
+  sheetMetaPath,
+  title,
+}: {
+  imageUrl: string;
+  sheetMetaPath?: string;
+  title: string;
+}) {
+  const [cells, setCells] = useState<ContactSheetCellMeta[]>([]);
+  const [showPivots, setShowPivots] = useState(true);
+  const [selectedCellIdx, setSelectedCellIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!sheetMetaPath) {
+      setCells([]);
+      return;
+    }
+    let cancelled = false;
+    void invokeHost<unknown>('file.readJson', { relativePath: sheetMetaPath })
+      .then((raw) => {
+        if (cancelled || !raw) return;
+        const arr = Array.isArray(raw)
+          ? raw
+          : typeof raw === 'object' && raw !== null
+            ? ((raw as { items?: unknown[]; cells?: unknown[]; sprites?: unknown[] }).items ??
+              (raw as { cells?: unknown[] }).cells ??
+              (raw as { sprites?: unknown[] }).sprites ??
+              [])
+            : [];
+        const parsed: ContactSheetCellMeta[] = arr
+          .filter((x): x is Record<string, unknown> => Boolean(x && typeof x === 'object'))
+          .map((x, idx) => ({
+            name: String(x.name ?? `cell_${idx + 1}`),
+            width: typeof x.width === 'number' ? x.width : undefined,
+            height: typeof x.height === 'number' ? x.height : undefined,
+            chosenFrame: typeof x.chosenFrame === 'number' ? x.chosenFrame : undefined,
+            pivot:
+              x.pivot && typeof x.pivot === 'object'
+                ? {
+                    x: Number((x.pivot as { x?: unknown }).x ?? 0.5),
+                    y: Number((x.pivot as { y?: unknown }).y ?? 0.5),
+                  }
+                : undefined,
+            col: typeof x.col === 'number' ? x.col : undefined,
+            row: typeof x.row === 'number' ? x.row : undefined,
+          }));
+        setCells(parsed);
+      })
+      .catch(() => {
+        if (!cancelled) setCells([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sheetMetaPath]);
+
+  const cols = cells.length > 0 ? Math.max(1, Math.ceil(Math.sqrt(cells.length))) : 1;
+  const rows = cells.length > 0 ? Math.max(1, Math.ceil(cells.length / cols)) : 1;
+  const activeCell = selectedCellIdx !== null ? cells[selectedCellIdx] : null;
+
+  return (
+    <div className="space-y-1.5">
+      <div className="relative w-full h-36 rounded-md overflow-hidden bg-black border border-line-subtle">
+        <img
+          src={imageUrl}
+          alt={title}
+          draggable={false}
+          className="w-full h-full object-contain pointer-events-none"
+        />
+        {cells.length > 0 && (
+          <div
+            style={{
+              gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+              gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+            }}
+            className="absolute inset-0 grid"
+          >
+            {cells.map((cell, idx) => {
+              const px = cell.pivot
+                ? cell.pivot.x <= 1
+                  ? cell.pivot.x * 100
+                  : cell.width
+                    ? (cell.pivot.x / cell.width) * 100
+                    : 50
+                : 50;
+              const py = cell.pivot
+                ? cell.pivot.y <= 1
+                  ? cell.pivot.y * 100
+                  : cell.height
+                    ? (cell.pivot.y / cell.height) * 100
+                    : 50
+                : 50;
+              const isSel = selectedCellIdx === idx;
+              return (
+                <button
+                  key={`${cell.name}_${idx}`}
+                  type="button"
+                  onClick={() => setSelectedCellIdx(isSel ? null : idx)}
+                  title={`${cell.name}${cell.width && cell.height ? ` (${cell.width}×${cell.height})` : ''}`}
+                  className={`relative border transition-colors ${
+                    isSel
+                      ? 'border-brand bg-brand/20'
+                      : 'border-white/10 hover:border-white/45 bg-transparent'
+                  }`}
+                >
+                  {showPivots && cell.pivot && (
+                    <span
+                      style={{
+                        left: `${Math.max(5, Math.min(95, px))}%`,
+                        top: `${Math.max(5, Math.min(95, py))}%`,
+                      }}
+                      className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+                    >
+                      <span className="block w-2.5 h-[1.5px] bg-rose-500 shadow" />
+                      <span className="block w-[1.5px] h-2.5 bg-rose-500 -mt-[6px] mx-auto shadow" />
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-center justify-between gap-1 text-[10px]">
+        <span className="text-ink-muted truncate">
+          {cells.length > 0 ? `网格 ${cells.length} 项（点选查帧）` : '网格审图'}
+        </span>
+        {cells.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowPivots((v) => !v)}
+            className={`h-5 px-1.5 rounded text-[9.5px] inline-flex items-center gap-0.5 border shrink-0 transition-colors ${
+              showPivots
+                ? 'border-rose-500 bg-rose-600 text-white font-semibold'
+                : 'border-line-subtle bg-surface-elevated text-ink-secondary'
+            }`}
+          >
+            <Crosshair className="w-2.5 h-2.5" />
+            Pivot
+          </button>
+        )}
+      </div>
+
+      {activeCell && (
+        <div className="rounded-md bg-surface-elevated border border-brand/50 px-2 py-1 text-[10px] font-mono text-ink-primary space-y-0.5">
+          <div className="flex items-center justify-between gap-1 font-semibold">
+            <span className="truncate">{activeCell.name}</span>
+            <button
+              type="button"
+              onClick={() => setSelectedCellIdx(null)}
+              className="text-ink-muted hover:text-ink-primary"
+            >
+              <X className="w-2.5 h-2.5" />
+            </button>
+          </div>
+          <div className="text-ink-secondary">
+            {activeCell.width && activeCell.height
+              ? `${activeCell.width}×${activeCell.height}`
+              : '尺寸未知'}
+            {typeof activeCell.chosenFrame === 'number' ? ` · 帧 #${activeCell.chosenFrame}` : ''}
+            {activeCell.pivot
+              ? ` · (${activeCell.pivot.x.toFixed(2)}, ${activeCell.pivot.y.toFixed(2)})`
+              : ''}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
- * 执行节点右侧“拉出小尾巴”附属产物卡（实色不透明 + 多结果弹窗切换器）：
+ * 执行节点右侧“拉出小尾巴”附属产物卡（实色不透明 + 多结果弹窗切换器 + compare-slider / contact-sheet 通用交互视图）：
  * - 执行完成后挂载于执行节点右侧，随主节点联动移动；
+ * - 图片/视频默认采用 object-contain 按长边完整展示全图；
  * - 多次生成或多个结果统一收纳在拖尾里，点击「结果切换」弹出列表弹窗切换激活产物并同步传给下游。
  */
 export function TailAttachmentCard({
@@ -42,6 +322,10 @@ export function TailAttachmentCard({
   const effKind = activeOutput?.outputKind ?? tail.outputKind;
   const effRelPath = activeOutput?.fileRelativePath ?? tail.fileRelativePath;
   const effPreview = activeOutput?.textPreview ?? tail.textPreview;
+  const effCompareLeft = activeOutput?.compareLeftPath ?? tail.compareLeftPath;
+  const effCompareRight = activeOutput?.compareRightPath ?? tail.compareRightPath;
+  const effHeatmap = activeOutput?.heatmapPath ?? tail.heatmapPath;
+  const effSheetMeta = activeOutput?.sheetMetaPath ?? tail.sheetMetaPath;
 
   const history: TailAttachmentIR[] =
     parentNode.tailHistory && parentNode.tailHistory.length > 0 ? parentNode.tailHistory : [tail];
@@ -52,13 +336,19 @@ export function TailAttachmentCard({
       ? parentNode.activeTailIndex
       : history.length - 1;
 
+  const isCompareSlider =
+    effKind === 'compare-slider' && Boolean(effCompareLeft) && Boolean(effCompareRight);
+  const isContactSheet = effKind === 'contact-sheet' && Boolean(effRelPath);
   const isImageOut =
-    effKind === 'image' || /\.(png|jpg|jpeg|webp|gif|bmp)$/i.test(effRelPath ?? '');
+    effKind === 'image' ||
+    effKind === 'compare-slider' ||
+    effKind === 'contact-sheet' ||
+    /\.(png|jpg|jpeg|webp|gif|bmp)$/i.test(effRelPath ?? '');
   const isVideoOut = effKind === 'video' || /\.(mp4|webm|mov|mkv)$/i.test(effRelPath ?? '');
   const isAudioOut = effKind === 'audio' || /\.(wav|mp3|flac|ogg|m4a)$/i.test(effRelPath ?? '');
   const mediaUrl =
     isImageOut && effRelPath
-      ? resolveLocalAssetUrl(effRelPath, 480)
+      ? resolveLocalAssetUrl(effRelPath, 640)
       : (isVideoOut || isAudioOut) && effRelPath
         ? resolveLocalAssetUrl(effRelPath)
         : '';
@@ -108,14 +398,27 @@ export function TailAttachmentCard({
           </span>
         </div>
 
-        {isImageOut && mediaUrl ? (
-          <div className="w-full h-28 rounded-md overflow-hidden bg-surface-base border border-line-subtle">
+        {isCompareSlider ? (
+          <CompareSliderPreview
+            leftUrl={resolveLocalAssetUrl(effCompareLeft, 640)}
+            rightUrl={resolveLocalAssetUrl(effCompareRight, 640)}
+            heatmapUrl={effHeatmap ? resolveLocalAssetUrl(effHeatmap, 640) : undefined}
+            title={tail.title}
+          />
+        ) : isContactSheet && mediaUrl ? (
+          <ContactSheetPreview
+            imageUrl={mediaUrl}
+            sheetMetaPath={effSheetMeta}
+            title={tail.title}
+          />
+        ) : isImageOut && mediaUrl ? (
+          <div className="w-full h-32 rounded-md overflow-hidden bg-surface-base border border-line-subtle flex items-center justify-center">
             <img
               src={mediaUrl}
               alt={tail.title}
               decoding="async"
               loading="lazy"
-              className="w-full h-full object-cover"
+              className="w-full h-full object-contain"
             />
           </div>
         ) : isVideoOut && mediaUrl ? (

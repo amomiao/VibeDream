@@ -60,13 +60,21 @@ public readonly struct ExecutionRunResult {
     public string Stdout { get; }
     public string Stderr { get; }
     public TailAttachmentIR? Tail { get; }
+    public IReadOnlyDictionary<string, string>? BlackboardWrites { get; }
 
-    public ExecutionRunResult(bool succeeded, int exitCode, string stdout, string stderr, TailAttachmentIR? tail) {
+    public ExecutionRunResult(
+        bool succeeded,
+        int exitCode,
+        string stdout,
+        string stderr,
+        TailAttachmentIR? tail,
+        IReadOnlyDictionary<string, string>? blackboardWrites = null) {
         Succeeded = succeeded;
         ExitCode = exitCode;
         Stdout = stdout ?? string.Empty;
         Stderr = stderr ?? string.Empty;
         Tail = tail;
+        BlackboardWrites = blackboardWrites;
     }
 }
 

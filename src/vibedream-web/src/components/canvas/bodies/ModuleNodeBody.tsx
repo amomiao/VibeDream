@@ -1,4 +1,6 @@
 import type { CanvasNodeIR, NodeSlotIR } from '@/bridge/contractTypes';
+import { invokeHost } from '@/bridge/ipcBridge';
+import { useGraphCanvasStore } from '@/stores/useGraphCanvasStore';
 import { Plus, Settings2 } from 'lucide-react';
 import type React from 'react';
 
@@ -7,6 +9,8 @@ interface ModuleNodeBodyProps {
   selected: boolean;
   hovered: boolean;
   showPorts: boolean;
+  onStartHeaderConnect: (e: React.PointerEvent, node: CanvasNodeIR) => void;
+  onCompleteHeaderConnect: (nodeId: string) => void;
   onStartSlotConnect: (e: React.PointerEvent, node: CanvasNodeIR, slot: NodeSlotIR) => void;
   onCompleteSlotConnect: (nodeId: string, slotId: string) => void;
   onOpenConfigIr: (nodeId: string) => void;
@@ -21,21 +25,34 @@ const TYPE_BADGE: Record<string, { label: string; cls: string }> = {
   Null: { label: '空值', cls: 'bg-slate-600 text-white' },
 };
 
+const HEX_COLOR_RE = /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+
+export function getCleanModuleSummary(summary?: string): string {
+  const s = (summary ?? '').trim();
+  if (!s || s.includes('文本大头') || s.includes('ConfigIR 结构条目')) return '';
+  return s;
+}
+
 /**
- * 模块节点专用双矩形构型（严格还原手绘草图 d09245c0_sketch_mxyg4ir8.png）：
- * 1. 上方为宽“横矩形”大头（承载模块名、说明与配置入口）
- * 2. 下方居中挂接窄“竖矩形”成员区，成员增多时自动向下变长（不截断、不套统一大框）
- * 3. 每个成员条目均独立提供左右 (收|发) 端口锚点
+ * 模块节点专用双矩形构型：
+ * 1. 上方为宽“横矩形”大头（承载模块名、可选简介与成员编辑入口，自身亦带独立收/发端口仅作结构指向）
+ * 2. 下方居中挂接窄“竖矩形”成员区，成员增多时自动向下变长
+ * 3. 每个成员条目提供独立左右 (收|发) 端口锚点，并支持 ConfigIR `vibe.widget = "color"` 色块微件
  */
 export function ModuleNodeBody({
   node,
   selected,
   hovered,
   showPorts,
+  onStartHeaderConnect,
+  onCompleteHeaderConnect,
   onStartSlotConnect,
   onCompleteSlotConnect,
   onOpenConfigIr,
 }: ModuleNodeBodyProps) {
+  const updateNode = useGraphCanvasStore((s) => s.updateNode);
+  const cleanSummary = getCleanModuleSummary(node.summary);
+
   const outlineStyle = (isSel: boolean, isHov: boolean): React.CSSProperties => ({
     outline: `1px solid ${
       node.borderColor ||
@@ -50,22 +67,66 @@ export function ModuleNodeBody({
       : 'var(--vd-shadow-node)',
   });
 
+  const handleColorChange = (slot: NodeSlotIR, nextHex: string) => {
+    const updatedSlots = node.slots.map((s) =>
+      s.slotId === slot.slotId ? { ...s, valuePreview: nextHex } : s,
+    );
+    updateNode(node.nodeId, { slots: updatedSlots }, false);
+    void invokeHost('moduleIr.updateSlotValue', {
+      nodeId: node.nodeId,
+      slotId: slot.slotId,
+      value: nextHex,
+    }).catch(() => {});
+  };
+
   return (
     <div className="flex flex-col items-center w-full select-none">
-      {/* 1. Wide Horizontal Header Rectangle ("横矩形" — Updream #262626 / 8px) */}
+      {/* 1. Wide Horizontal Header Rectangle（大头本身亦具备收/发端口，仅作结构指向） */}
       <div
         onDoubleClick={(e) => {
           e.stopPropagation();
           onOpenConfigIr(node.nodeId);
         }}
         style={outlineStyle(selected, hovered)}
-        className="w-full rounded-[8px] bg-surface-panel px-3.5 py-2.5 space-y-1 cursor-pointer transition-shadow"
+        className="relative w-full rounded-[8px] bg-surface-panel px-3.5 py-2.5 space-y-1 cursor-pointer transition-shadow"
       >
+        {/* Header Left Input Port */}
+        {showPorts && (
+          <button
+            type="button"
+            title="接入模块大头（仅结构指向）"
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerUp={(e) => {
+              e.stopPropagation();
+              onCompleteHeaderConnect(node.nodeId);
+            }}
+            className="group absolute -left-[46px] top-1/2 -translate-y-1/2 z-[70] w-[48px] h-[44px] flex items-center justify-start pl-[6px] cursor-crosshair bg-transparent"
+          >
+            <span className="vd-updream-port !w-[22px] !h-[22px] shadow">
+              <Plus className="w-3 h-3" />
+            </span>
+          </button>
+        )}
+
+        {/* Header Right Output Port */}
+        {showPorts && (
+          <button
+            type="button"
+            title="从模块大头拉出连线（仅结构指向）"
+            onPointerDown={(e) => onStartHeaderConnect(e, node)}
+            className="group absolute -right-[46px] top-1/2 -translate-y-1/2 z-[70] w-[48px] h-[44px] flex items-center justify-end pr-[6px] cursor-crosshair bg-transparent"
+          >
+            <span className="vd-updream-port !w-[22px] !h-[22px] shadow">
+              <Plus className="w-3 h-3" />
+            </span>
+          </button>
+        )}
+
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold text-ink-primary truncate">{node.title}</span>
           <button
             type="button"
-            title="编辑模块成员"
+            title="编辑模块成员与简介"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
@@ -77,12 +138,14 @@ export function ModuleNodeBody({
             成员 {node.slots.length}
           </button>
         </div>
-        <div className="text-[11px] text-ink-muted truncate">
-          {node.summary || '模块节点 · 双击管理成员字段'}
-        </div>
+        {cleanSummary && (
+          <div className="text-[11px] text-ink-muted truncate" title={cleanSummary}>
+            {cleanSummary}
+          </div>
+        )}
       </div>
 
-      {/* 2. Narrow Vertical Hanging Rectangle ("竖矩形" — grows taller automatically as slots increase!) */}
+      {/* 2. Narrow Vertical Hanging Rectangle（成员增多时自动向下变长） */}
       <div
         style={{
           width: 'calc(100% - 36px)',
@@ -100,22 +163,28 @@ export function ModuleNodeBody({
               label: slot.dataType,
               cls: 'bg-slate-600 text-white',
             };
+            const valStr = (slot.valuePreview ?? '').trim();
+            const isColorWidget = slot.widget === 'color' && HEX_COLOR_RE.test(valStr);
+            const pickerHex = valStr.length === 9 ? valStr.slice(0, 7) : valStr;
+
             return (
               <div
                 key={slot.slotId}
+                data-slot-id={slot.slotId}
                 className="relative h-7 rounded-md border border-line-subtle bg-surface-elevated px-2 flex items-center justify-between gap-2 text-[11px]"
               >
-                {/* Left Input Slot Handle (Oversized zero-gap hit zone) */}
+                {/* Left Input Slot Handle */}
                 {slot.allowInput && showPorts && (
                   <button
                     type="button"
+                    data-slot-id={slot.slotId}
                     title={`接入 ${slot.name}`}
                     onPointerDown={(e) => e.stopPropagation()}
                     onPointerUp={(e) => {
                       e.stopPropagation();
                       onCompleteSlotConnect(node.nodeId, slot.slotId);
                     }}
-                    className="group absolute -left-[34px] top-1/2 -translate-y-1/2 w-[36px] h-[34px] flex items-center justify-start pl-[4px] cursor-crosshair bg-transparent"
+                    className="group absolute -left-[34px] top-1/2 -translate-y-1/2 z-[70] w-[36px] h-[34px] flex items-center justify-start pl-[4px] cursor-crosshair bg-transparent"
                   >
                     <span className="vd-updream-port !w-[22px] !h-[22px] shadow">
                       <Plus className="w-3 h-3" />
@@ -131,6 +200,22 @@ export function ModuleNodeBody({
                       {slot.valuePreview}
                     </span>
                   )}
+                  {isColorWidget && (
+                    <label
+                      title={`点击修改颜色 (${valStr})`}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                      className="relative w-4 h-4 rounded border border-white/40 shadow-sm cursor-pointer shrink-0 overflow-hidden"
+                      style={{ backgroundColor: valStr }}
+                    >
+                      <input
+                        type="color"
+                        value={pickerHex}
+                        onChange={(e) => handleColorChange(slot, e.target.value)}
+                        className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                      />
+                    </label>
+                  )}
                   <span
                     className={`text-[9px] font-semibold px-1.5 py-0.2 rounded ${typeInfo.cls}`}
                   >
@@ -138,13 +223,13 @@ export function ModuleNodeBody({
                   </span>
                 </div>
 
-                {/* Right Output Slot Handle (Oversized zero-gap hit zone) */}
+                {/* Right Output Slot Handle */}
                 {slot.allowOutput && showPorts && (
                   <button
                     type="button"
                     title={`从 ${slot.name} 拉出连线`}
                     onPointerDown={(e) => onStartSlotConnect(e, node, slot)}
-                    className="group absolute -right-[34px] top-1/2 -translate-y-1/2 w-[36px] h-[34px] flex items-center justify-end pr-[4px] cursor-crosshair bg-transparent"
+                    className="group absolute -right-[34px] top-1/2 -translate-y-1/2 z-[70] w-[36px] h-[34px] flex items-center justify-end pr-[4px] cursor-crosshair bg-transparent"
                   >
                     <span
                       className={`vd-updream-port !w-[22px] !h-[22px] shadow ${

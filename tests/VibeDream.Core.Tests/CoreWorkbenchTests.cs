@@ -12,7 +12,7 @@ public sealed class CoreWorkbenchTests {
         string dir = AppContext.BaseDirectory;
         for (int i = 0; i < 8; i++) {
             string candidate = Path.Combine(dir, "mods");
-            if (Directory.Exists(candidate) && File.Exists(Path.Combine(candidate, "text-alchemy", "mod.toml"))) {
+            if (Directory.Exists(candidate) && File.Exists(Path.Combine(candidate, "video-gen", "mod.toml"))) {
                 return candidate;
             }
 
@@ -31,56 +31,34 @@ public sealed class CoreWorkbenchTests {
     }
 
     [Fact]
-    public void ModRegistry_LoadsCoreAndAllFourTomlModsAndFiveTemplates() {
+    public void ModRegistry_LoadsCoreAndVideoGenModAndBuiltInTemplates() {
         string modsDir = ResolveRepoModsDir();
         ModRegistryController registry = new(modsDir);
 
-        // Core + 4 TOML mods parsed natively via ConfigIR
+        // Core + video-gen TOML mod parsed natively via ConfigIR (code-arch / text-alchemy / ai-fsm-bt 已移除)
         Assert.True(registry.TryGetMod("core", out ModManifest? core));
         Assert.NotNull(core);
         Assert.True(core!.IsCore);
-        // 8 基础/兼容原语 + 14 个 Momos.BehaviorTree 行为树节点
         Assert.Equal(22, core.Nodes.Count);
         Assert.Equal(5, core.Nodes.Count(n => n.Category == "行为树/组合"));
         Assert.Equal(6, core.Nodes.Count(n => n.Category == "行为树/修饰"));
         Assert.Equal(3, core.Nodes.Count(n => n.Category == "行为树/叶子"));
 
-        Assert.True(registry.TryGetMod("text-alchemy", out ModManifest? alchemy));
-        Assert.NotNull(alchemy);
-        Assert.Equal(2, alchemy!.Nodes.Count);
-        NodePrototypeManifest wordStats = Assert.Single(alchemy.Nodes, n => n.PrototypeId == "text-alchemy.word_stats");
-        Assert.Single(wordStats.Slots);
-        Assert.False(string.IsNullOrWhiteSpace(wordStats.InlineScript));
-
-        NodePrototypeManifest caseTransform = Assert.Single(alchemy.Nodes, n => n.PrototypeId == "text-alchemy.case_transform");
-        Assert.Single(caseTransform.Slots);
-        Assert.False(string.IsNullOrWhiteSpace(caseTransform.InlineScript));
-
         Assert.True(registry.TryGetMod("video-gen", out ModManifest? videoGen));
-        Assert.Equal(2, videoGen!.Nodes.Count);
-        NodePrototypeManifest refVideo = Assert.Single(videoGen.Nodes, n => n.PrototypeId == "video-gen.ref_video");
-        Assert.Equal(4, refVideo.Slots.Count);
+        Assert.NotNull(videoGen);
+        Assert.Contains(videoGen!.Nodes, n => n.PrototypeId == "video-gen.ref_video");
 
-        Assert.True(registry.TryGetMod("code-arch", out ModManifest? codeArch));
-        NodePrototypeManifest csClass = Assert.Single(codeArch!.Nodes, n => n.PrototypeId == "code-arch.csharp_class");
-        Assert.Equal(NodePrimitiveKind.ModuleContainer, csClass.Extends);
-        Assert.Equal(3, csClass.Slots.Count);
-        Assert.Contains(csClass.Slots, s => s.EdgeSemantic == EdgeSemanticKind.TypeAssociation);
+        Assert.False(registry.TryGetMod("text-alchemy", out _));
+        Assert.False(registry.TryGetMod("code-arch", out _));
+        Assert.False(registry.TryGetMod("ai-fsm-bt", out _));
 
-        Assert.True(registry.TryGetMod("ai-fsm-bt", out ModManifest? btMod));
-        Assert.Equal(2, btMod!.Nodes.Count);
-
-        // 5 built-in templates
-        Assert.True(registry.AllTemplates.Count >= 5);
-        Assert.True(registry.TryGetTemplate("text-alchemy-demo", out _));
-        Assert.True(registry.TryGetTemplate("code-architecture", out _));
-        Assert.True(registry.TryGetTemplate("behavior-tree-demo", out _));
+        // Built-in templates
         Assert.True(registry.TryGetTemplate("video-workflow", out _));
         Assert.True(registry.TryGetTemplate("blank", out _));
 
         // Project-level mod enablement isolation
-        Assert.False(registry.TryGetPrototype("text-alchemy.word_stats", new[] { "core" }, out _));
-        Assert.True(registry.TryGetPrototype("text-alchemy.word_stats", new[] { "core", "text-alchemy" }, out _));
+        Assert.False(registry.TryGetPrototype("video-gen.ref_video", new[] { "core" }, out _));
+        Assert.True(registry.TryGetPrototype("video-gen.ref_video", new[] { "core", "video-gen" }, out _));
         Assert.Empty(registry.LoadIssues);
     }
 
@@ -107,37 +85,33 @@ public sealed class CoreWorkbenchTests {
     }
 
     [Fact]
-    public async Task TextAlchemyMod_RealPowerShellDagExecution_ProducesChainedTailAttachments() {
+    public async Task ExecutionNode_BlackboardWrites_AutoPopulateGraphBlackboardForBehaviorTree() {
         string modsDir = ResolveRepoModsDir();
-        string tempDir = CreateTempDir("dag_ps1");
+        string tempDir = CreateTempDir("dag_bb");
         try {
             ModRegistryController registry = new(modsDir);
             WorkspaceArchiveController archive = new();
-            WorkspaceOpenResult ws = archive.CreateWorkspace(tempDir, "炼金术实测", registry, "text-alchemy-demo");
+            WorkspaceOpenResult ws = archive.CreateWorkspace(tempDir, "门禁黑板实测", registry, "blank");
 
-            Assert.Contains("text-alchemy", ws.Manifest.EnabledMods);
-            Assert.True(ws.Graph.Nodes.Count >= 3);
+            Assert.True(registry.TryGetPrototype("core.execution", ws.Manifest.EnabledMods, out NodePrototypeManifest? proto));
+            CanvasNodeIR gateNode = PrototypeFactoryHelper.CreateNodeFromPrototype(proto!, 100, 100, "视觉门禁");
+            gateNode.Execution = new ExecutionSpecIR {
+                ScriptKind = ExecutionScriptKind.PowerShell,
+                ScriptContent = "$out = @{ outputKind='compare-slider'; title='门禁对比'; compareLeftPath='a.png'; compareRightPath='b.png'; blackboardWrites=@{ lastGatePassed='true'; meanDiffRgb='4.2' } }; [System.IO.File]::WriteAllText((Join-Path $env:VIBEDREAM_OUTPUT_DIR 'run_output.json'), ($out | ConvertTo-Json -Depth 4), (New-Object System.Text.UTF8Encoding($false)))",
+                TimeoutMs = 15000
+            };
+            ws.Graph.Nodes.Add(gateNode);
 
             PipelineDagRunner runner = new(new ShellProcessDriver());
-            List<(string NodeId, ExecutionRunResult Result)> results = await runner.ExecuteDagAsync(
-                ws.Graph,
-                ws.RootDir,
-                null,
-                CancellationToken.None);
+            ExecutionRunResult res = await runner.ExecuteSingleNodeAsync(ws.Graph, gateNode.NodeId, ws.RootDir, null, CancellationToken.None);
 
-            Assert.Equal(2, results.Count);
-            Assert.All(results, r => {
-                Assert.True(r.Result.Succeeded, $"Node {r.NodeId} failed: {r.Result.Stderr}");
-                Assert.Equal(0, r.Result.ExitCode);
-                Assert.NotNull(r.Result.Tail);
-            });
-
-            CanvasNodeIR statsNode = Assert.Single(ws.Graph.Nodes, n => n.PrototypeId == "text-alchemy.word_stats");
-            CanvasNodeIR transformNode = Assert.Single(ws.Graph.Nodes, n => n.PrototypeId == "text-alchemy.case_transform");
-            Assert.NotNull(statsNode.TailAttachment);
-            Assert.NotNull(transformNode.TailAttachment);
-            Assert.Contains("字符", statsNode.TailAttachment!.TextPreview);
-            Assert.False(string.IsNullOrWhiteSpace(transformNode.TailAttachment!.TextPreview));
+            Assert.True(res.Succeeded, res.Stderr);
+            Assert.Equal("true", ws.Graph.Blackboard["lastGatePassed"]);
+            Assert.Equal("4.2", ws.Graph.Blackboard["meanDiffRgb"]);
+            Assert.NotNull(gateNode.TailAttachment);
+            Assert.Equal("compare-slider", gateNode.TailAttachment!.OutputKind);
+            Assert.Equal("a.png", gateNode.TailAttachment.CompareLeftPath);
+            Assert.Equal("b.png", gateNode.TailAttachment.CompareRightPath);
         }
         finally {
             if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
@@ -195,24 +169,36 @@ public sealed class CoreWorkbenchTests {
             Assert.True(ConfigIRModuleBridge.TryParseFromFile(absIrPath, out ConfigIR.IR? loaded, out string err), err);
             Assert.NotNull(loaded);
 
-            List<NodeSlotIR> slots = ConfigIRModuleBridge.ExtractModuleSlots(loaded!);
+            List<NodeSlotIR> starterSlots = ConfigIRModuleBridge.ExtractModuleSlots(loaded!);
+            Assert.Single(starterSlots);
+            Assert.Contains(starterSlots, s => s.Name == "ID" && s.DataType == "String");
+
+            // Round-trip all 6 types + vibe.widget="color" tag
+            List<NodeSlotIR> customSlots = new() {
+                new NodeSlotIR { Name = "Id", DataType = "String", ValuePreview = "entity_001", AllowInput = true, AllowOutput = true },
+                new NodeSlotIR { Name = "Health", DataType = "Number", ValuePreview = "100", AllowInput = true, AllowOutput = true },
+                new NodeSlotIR { Name = "IsActive", DataType = "Boolean", ValuePreview = "true", AllowInput = true, AllowOutput = true },
+                new NodeSlotIR { Name = "PrimaryColor", DataType = "String", ValuePreview = "#7bc444", Widget = "color", AllowInput = true, AllowOutput = true },
+                new NodeSlotIR { Name = "Config", DataType = "Object", AllowInput = true, AllowOutput = true, PreferredEdgeSemantic = EdgeSemanticKind.TypeAssociation },
+                new NodeSlotIR { Name = "Tags", DataType = "Array", AllowInput = true, AllowOutput = true, PreferredEdgeSemantic = EdgeSemanticKind.TypeAssociation }
+            };
+            ConfigIR.IR richIr = ConfigIRModuleBridge.BuildIrFromModuleSlots("PlayerEntity", customSlots);
+            archive.SaveModuleNodeIrFile(ws.RootDir, modNode, richIr);
+            Assert.True(ConfigIRModuleBridge.TryParseFromFile(absIrPath, out ConfigIR.IR? loadedRich, out string err2), err2);
+            List<NodeSlotIR> slots = ConfigIRModuleBridge.ExtractModuleSlots(loadedRich!);
             Assert.Equal(6, slots.Count);
-            Assert.Contains(slots, s => s.Name == "Id" && s.DataType == "String");
-            Assert.Contains(slots, s => s.Name == "Health" && s.DataType == "Number" && s.ValuePreview == "100");
-            Assert.Contains(slots, s => s.Name == "IsActive" && s.DataType == "Boolean");
-            Assert.Contains(slots, s => s.Name == "Config" && s.DataType == "Object" && s.PreferredEdgeSemantic == EdgeSemanticKind.TypeAssociation);
-            Assert.Contains(slots, s => s.Name == "Tags" && s.DataType == "Array" && s.PreferredEdgeSemantic == EdgeSemanticKind.TypeAssociation);
-            Assert.Contains(slots, s => s.Name == "ParentRef" && s.DataType == "Null");
+            Assert.Contains(slots, s => s.Name == "PrimaryColor" && s.Widget == "color" && s.ValuePreview == "#7bc444");
 
             // Mutate scalar value and verify round-trip through workspace reopen
             NodeSlotIR healthSlot = slots.Single(s => s.Name == "Health");
-            Assert.True(ConfigIRModuleBridge.TryUpdateScalarValue(loaded!, healthSlot.ConfigIrPath!, "250", out string setErr), setErr);
-            archive.SaveModuleNodeIrFile(ws.RootDir, modNode, loaded!);
+            Assert.True(ConfigIRModuleBridge.TryUpdateScalarValue(loadedRich!, healthSlot.ConfigIrPath!, "250", out string setErr), setErr);
+            archive.SaveModuleNodeIrFile(ws.RootDir, modNode, loadedRich!);
             archive.SaveWorkspace(ws.RootDir, ws.Manifest, ws.Graph);
 
             WorkspaceOpenResult reopened = archive.OpenWorkspace(ws.RootDir);
             CanvasNodeIR reloadedNode = Assert.Single(reopened.Graph.Nodes, n => n.NodeId == modNode.NodeId);
             Assert.Contains(reloadedNode.Slots, s => s.Name == "Health" && s.ValuePreview == "250");
+            Assert.Contains(reloadedNode.Slots, s => s.Name == "PrimaryColor" && s.Widget == "color");
         }
         finally {
             if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
@@ -288,7 +274,12 @@ public sealed class CoreWorkbenchTests {
         try {
             ModRegistryController registry = new(modsDir);
             WorkspaceArchiveController archive = new();
-            WorkspaceOpenResult ws = archive.CreateWorkspace(tempDir, "架构存档包", registry, "code-architecture");
+            WorkspaceOpenResult ws = archive.CreateWorkspace(tempDir, "架构存档包", registry, "blank");
+            Assert.True(registry.TryGetPrototype("core.module", ws.Manifest.EnabledMods, out NodePrototypeManifest? modProto));
+            CanvasNodeIR mNode = PrototypeFactoryHelper.CreateNodeFromPrototype(modProto!, 120, 120, "ConfigModule");
+            archive.SaveModuleNodeIrFile(ws.RootDir, mNode, ConfigIRModuleBridge.CreateStarterClassModuleIR(mNode.Title));
+            ws.Graph.Nodes.Add(mNode);
+            archive.SaveWorkspace(ws.RootDir, ws.Manifest, ws.Graph);
 
             // Drop runtime cache file that MUST be excluded from export
             string runtimeFile = Path.Combine(ws.RootDir, ".runtime", "cache.tmp");

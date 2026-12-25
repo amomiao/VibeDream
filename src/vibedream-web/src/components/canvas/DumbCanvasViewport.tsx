@@ -169,6 +169,74 @@ export function DumbCanvasViewport({
     };
   }, []);
 
+  // 剪贴板粘贴媒体自动创建节点（图片/视频/音频/文本文件）
+  useEffect(() => {
+    const onPaste = async (e: ClipboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+      const items = e.clipboardData?.items;
+      if (!items || items.length === 0) return;
+
+      const files: File[] = [];
+      for (const item of Array.from(items)) {
+        if (item.kind === 'file') {
+          const f = item.getAsFile();
+          if (f) files.push(f);
+        }
+      }
+      if (files.length === 0) return;
+
+      e.preventDefault();
+      const el = containerRef.current;
+      const vpNow = useGraphCanvasStore.getState().graph?.viewport ?? { x: 100, y: 80, zoom: 0.9 };
+      const rect = el?.getBoundingClientRect() ?? { left: 0, top: 0, width: 1000, height: 700 };
+      const centerW = screenToWorld(
+        rect.left + rect.width / 2,
+        rect.top + rect.height / 2,
+        rect,
+        vpNow,
+      );
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        try {
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result ?? ''));
+            reader.onerror = () => reject(new Error('读取剪贴板文件失败'));
+            reader.readAsDataURL(file);
+          });
+          const commaIdx = dataUrl.indexOf(',');
+          const base64Data = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+          const ext = file.type.includes('/')
+            ? file.type.split('/')[1].replace('jpeg', 'jpg')
+            : 'png';
+          const fileName =
+            file.name && file.name !== 'image.png'
+              ? file.name
+              : `clipboard_${new Date().toISOString().replace(/[:.]/g, '-').slice(11, 19)}.${ext}`;
+          const created = await invokeHost<CanvasNodeIR>('file.importDropped', {
+            fileName,
+            base64Data,
+            x: Math.round(centerW.x - 140 + i * 36),
+            y: Math.round(centerW.y - 100 + i * 36),
+          });
+          if (created?.nodeId) {
+            upsertNode(created);
+            pushToast(`已从剪贴板创建节点「${created.title}」`, 'success');
+          }
+        } catch (err) {
+          pushToast(err instanceof Error ? err.message : '剪贴板粘贴创建节点失败', 'error');
+        }
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [containerRef, upsertNode, pushToast]);
+
   const nodes = graph?.nodes ?? [];
   const edges = graph?.edges ?? [];
   const viewport = graph?.viewport ?? { x: 100, y: 80, zoom: 0.9 };
@@ -343,14 +411,27 @@ export function DumbCanvasViewport({
         const primaryStart = starts.find((p) => p.nodeId === node.nodeId) ?? starts[0];
         const primaryNode = liveGraph.nodes.find((n) => n.nodeId === primaryStart.nodeId);
         if (primaryNode) {
-          const siblings = liveGraph.nodes.filter((n) => !dragIdSet.has(n.nodeId));
-          const candidate = {
-            x: primaryStart.x + moveDx,
-            y: primaryStart.y + moveDy,
-            width: primaryNode.width,
-            height: primaryNode.height,
+          const resolveBox = (n: CanvasNodeIR, x = n.x, y = n.y) => {
+            if (n.primitiveKind === 'moduleContainer') {
+              const hasSum = Boolean(
+                n.summary?.trim() &&
+                  !n.summary.includes('文本大头') &&
+                  !n.summary.includes('ConfigIR 结构条目'),
+              );
+              const h = (hasSum ? 62 : 42) + 16 + Math.max(1, n.slots.length) * 34;
+              return { x, y, width: n.width, height: h };
+            }
+            return { x, y, width: n.width, height: n.height };
           };
-          const snapped = computeSnapAlignment(candidate, siblings, Math.max(6, 9 / z));
+          const siblings = liveGraph.nodes
+            .filter((n) => !dragIdSet.has(n.nodeId))
+            .map((n) => resolveBox(n));
+          const candidate = resolveBox(
+            primaryNode,
+            primaryStart.x + moveDx,
+            primaryStart.y + moveDy,
+          );
+          const snapped = computeSnapAlignment(candidate, siblings, Math.max(5, 7 / z));
           moveDx += snapped.x - candidate.x;
           moveDy += snapped.y - candidate.y;
           setSnapGuides(snapped.guides);
@@ -417,10 +498,13 @@ export function DumbCanvasViewport({
     const onUp = (ev: PointerEvent) => {
       const under = document.elementFromPoint(ev.clientX, ev.clientY);
       const nodeEl = under?.closest('[data-node-id]') as HTMLElement | null;
+      const slotEl = under?.closest('[data-slot-id]') as HTMLElement | null;
       const targetId = nodeEl?.getAttribute('data-node-id');
+      const targetSlotId = slotEl?.getAttribute('data-slot-id') || undefined;
       if (targetId && targetId !== node.nodeId) {
         const res = connectEdge(node.nodeId, targetId, {
           sourceSlotId: opts?.sourceSlotId,
+          targetSlotId,
           semanticKind: semantic,
           branchKind: branch,
           label: branch === 'falseBranch' ? 'False' : branch === 'trueBranch' ? 'True' : '',

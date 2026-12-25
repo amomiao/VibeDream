@@ -13,6 +13,7 @@ public static class ConfigIRModuleBridge {
     public const string TagPort = "vibe.port";
     public const string TagEdgeSemantic = "vibe.edgeSemantic";
     public const string TagSummary = "vibe.summary";
+    public const string TagWidget = "vibe.widget";
 
     /// <summary> 解析 .ir / .toml / .json / .ini 等 ConfigIR 支持的任意配置文件 </summary>
     public static bool TryParseFromFile(string filePath, out ConfigIR.IR? ir, out string error) {
@@ -98,6 +99,9 @@ public static class ConfigIRModuleBridge {
             if (slot.PreferredEdgeSemantic == EdgeSemanticKind.TypeAssociation) {
                 tagSb.AppendLine($"{nodePath}::{TagEdgeSemantic} = \"TypeAssociation\"");
             }
+            if (!string.IsNullOrWhiteSpace(slot.Widget)) {
+                tagSb.AppendLine($"{nodePath}::{TagWidget} = \"{EscapeTagValue(slot.Widget)}\"");
+            }
 
             if (typeFlag == NodeTypeFlag.Object || typeFlag == NodeTypeFlag.Array) {
                 mainSb.AppendLine($"{nodePath} = @container");
@@ -143,6 +147,7 @@ public static class ConfigIRModuleBridge {
                 DataType = child.Type.ToString(),
                 ValuePreview = preview,
                 ConfigIrPath = child.Path,
+                Widget = child.GetTag(TagWidget),
                 AllowInput = allowIn,
                 AllowOutput = allowOut,
                 PreferredEdgeSemantic = edgeSemantic
@@ -157,15 +162,10 @@ public static class ConfigIRModuleBridge {
         return ir.TrySetValue(path, value, out error);
     }
 
-    /// <summary> 创建自带示范六大基础类型 (Object/Array/String/Number/Boolean/Null) 的默认模块 IR </summary>
+    /// <summary> 创建自带默认 ID 文本字段的精简模块 IR </summary>
     public static ConfigIR.IR CreateStarterClassModuleIR(string className) {
         List<NodeSlotIR> starterSlots = new() {
-            new NodeSlotIR { Name = "Id", DataType = "String", ValuePreview = "entity_001", AllowInput = true, AllowOutput = true },
-            new NodeSlotIR { Name = "Health", DataType = "Number", ValuePreview = "100", AllowInput = true, AllowOutput = true },
-            new NodeSlotIR { Name = "IsActive", DataType = "Boolean", ValuePreview = "true", AllowInput = true, AllowOutput = true },
-            new NodeSlotIR { Name = "Config", DataType = "Object", AllowInput = true, AllowOutput = true, PreferredEdgeSemantic = EdgeSemanticKind.TypeAssociation },
-            new NodeSlotIR { Name = "Tags", DataType = "Array", AllowInput = true, AllowOutput = true, PreferredEdgeSemantic = EdgeSemanticKind.TypeAssociation },
-            new NodeSlotIR { Name = "ParentRef", DataType = "Null", ValuePreview = "null", AllowInput = true, AllowOutput = true }
+            new NodeSlotIR { Name = "ID", DataType = "String", ValuePreview = "entity_001", AllowInput = true, AllowOutput = true }
         };
         return BuildIrFromModuleSlots(className, starterSlots);
     }

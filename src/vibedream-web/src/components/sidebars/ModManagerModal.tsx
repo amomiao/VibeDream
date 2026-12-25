@@ -16,6 +16,7 @@ import {
   RefreshCw,
   Search,
   Settings2,
+  Upload,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -40,6 +41,7 @@ export function ModManagerModal() {
   const toggleModEnabled = useGraphCanvasStore((s) => s.toggleModEnabled);
   const batchToggleModsEnabled = useGraphCanvasStore((s) => s.batchToggleModsEnabled);
   const reloadMods = useGraphCanvasStore((s) => s.reloadMods);
+  const mountTemplateCanvas = useGraphCanvasStore((s) => s.mountTemplateCanvas);
   const createWorkspace = useGraphCanvasStore((s) => s.createWorkspace);
 
   const [tab, setTab] = useState<'mods' | 'settings' | 'templates'>(initialTab);
@@ -160,6 +162,44 @@ export function ModManagerModal() {
     }
   };
 
+  const handleInstallModZip = async () => {
+    try {
+      const res = await invokeHost<{
+        cancelled?: boolean;
+        installedMods?: string[];
+        installedTemplates?: string[];
+      }>('mod.installZip', {});
+      if (res?.cancelled) return;
+      await reloadMods();
+      const modsTxt = res?.installedMods?.length ? `模组: ${res.installedMods.join(', ')}` : '';
+      const tplTxt = res?.installedTemplates?.length
+        ? `模板: ${res.installedTemplates.length} 个`
+        : '';
+      const summary = [modsTxt, tplTxt].filter(Boolean).join('；') || '已完成导入';
+      pushToast(`已导入 .zip 模组包（${summary}）`, 'success');
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : '导入 .zip 模组包失败', 'error');
+    }
+  };
+
+  const handleMountTemplate = async (tpl: TemplatePackManifest) => {
+    const missing = tpl.requiredMods.filter(
+      (mid) => mid.toLowerCase() !== 'core' && !installedSet.has(mid.toLowerCase()),
+    );
+    try {
+      await mountTemplateCanvas(tpl.templateId, tpl.name);
+      close();
+      pushToast(
+        missing.length > 0
+          ? `已在顶级画布下挂载「${tpl.name}」（注意：缺少模组 ${missing.join(', ')}）`
+          : `已在顶级画布下挂载整合包画布「${tpl.name}」`,
+        missing.length > 0 ? 'info' : 'success',
+      );
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : '挂载整合包画布失败', 'error');
+    }
+  };
+
   const handleCreateFromTemplate = async (tpl: TemplatePackManifest) => {
     const missing = tpl.requiredMods.filter(
       (mid) => mid.toLowerCase() !== 'core' && !installedSet.has(mid.toLowerCase()),
@@ -241,6 +281,15 @@ export function ModManagerModal() {
                 className="w-full rounded-xl bg-surface-elevated border border-line-subtle pl-8 pr-3 py-1.5 text-ink-primary outline-none focus:border-brand"
               />
             </div>
+            <button
+              type="button"
+              title="从 .zip 压缩包导入安装模组与配套整合包"
+              onClick={() => void handleInstallModZip()}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-brand/15 hover:bg-brand text-brand hover:text-white border border-brand/30 font-semibold transition-colors shrink-0"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>导入 .zip</span>
+            </button>
             <button
               type="button"
               title="打开本地 mods/ 文件夹"
@@ -519,12 +568,12 @@ export function ModManagerModal() {
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            void handleCreateFromTemplate(tpl);
+                            void handleMountTemplate(tpl);
                           }}
                           className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-brand hover:bg-brand-hover px-3 py-1.5 text-white font-semibold"
                         >
                           <Plus className="w-3.5 h-3.5" />
-                          新建
+                          挂载画布
                         </button>
                       </div>
                     );
@@ -558,11 +607,18 @@ export function ModManagerModal() {
 
                     <button
                       type="button"
-                      onClick={() => void handleCreateFromTemplate(focusedTemplate)}
+                      onClick={() => void handleMountTemplate(focusedTemplate)}
                       className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand hover:bg-brand-hover py-2 font-semibold text-white"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      使用此整合包新建工作区
+                      挂载到顶级画布下
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleCreateFromTemplate(focusedTemplate)}
+                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-surface-elevated hover:border-brand border border-line-subtle py-1.5 font-medium text-ink-secondary hover:text-ink-primary transition-colors"
+                    >
+                      另建独立项目
                     </button>
                   </div>
 

@@ -45,21 +45,43 @@ function getSourceAnchor(node: CanvasNodeIR, sourceSlotId?: string, branch?: str
     const ratio = branch === 'falseBranch' || sourceSlotId === 'false' ? 0.72 : 0.34;
     return { x: node.x + node.width, y: node.y + node.height * ratio };
   }
-  if (node.primitiveKind === 'moduleContainer' && sourceSlotId) {
-    const idx = node.slots.findIndex((s) => s.slotId === sourceSlotId);
-    if (idx >= 0) {
-      return { x: node.x + node.width - 18, y: node.y + 82 + idx * 34 };
+  if (node.primitiveKind === 'moduleContainer') {
+    const hasSummary = Boolean(
+      node.summary?.trim() &&
+        !node.summary.includes('文本大头') &&
+        !node.summary.includes('ConfigIR 结构条目'),
+    );
+    const headerH = hasSummary ? 62 : 42;
+    if (sourceSlotId) {
+      const idx = node.slots.findIndex((s) => s.slotId === sourceSlotId);
+      if (idx >= 0) {
+        // 小条目位于居中窄竖矩形内部（左/右缩进 18px + px-2.5 10px = 28px）
+        return { x: node.x + node.width - 28, y: node.y + headerH + 23 + idx * 34 };
+      }
     }
+    // 大头自身发端（仅指向，居中于大头右边界）
+    return { x: node.x + node.width, y: node.y + headerH / 2 };
   }
   return { x: node.x + node.width, y: node.y + node.height / 2 };
 }
 
 function getTargetAnchor(node: CanvasNodeIR, targetSlotId?: string) {
-  if (node.primitiveKind === 'moduleContainer' && targetSlotId) {
-    const idx = node.slots.findIndex((s) => s.slotId === targetSlotId);
-    if (idx >= 0) {
-      return { x: node.x + 18, y: node.y + 82 + idx * 34 };
+  if (node.primitiveKind === 'moduleContainer') {
+    const hasSummary = Boolean(
+      node.summary?.trim() &&
+        !node.summary.includes('文本大头') &&
+        !node.summary.includes('ConfigIR 结构条目'),
+    );
+    const headerH = hasSummary ? 62 : 42;
+    if (targetSlotId) {
+      const idx = node.slots.findIndex((s) => s.slotId === targetSlotId);
+      if (idx >= 0) {
+        // 收点线头精确进入小条目方块左边界内（node.x + 28）
+        return { x: node.x + 28, y: node.y + headerH + 23 + idx * 34 };
+      }
     }
+    // 大头自身收端（居中于大头左边界）
+    return { x: node.x, y: node.y + headerH / 2 };
   }
   return { x: node.x, y: node.y + node.height / 2 };
 }

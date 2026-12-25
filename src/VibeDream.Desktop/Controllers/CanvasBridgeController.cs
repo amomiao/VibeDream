@@ -230,6 +230,21 @@ public sealed class CanvasBridgeController : IDisposable {
                 return BuildWorkspacePayload(ws);
             }
 
+            case "canvas.mountTemplate": {
+                WorkspaceOpenResult ws = RequireActiveWorkspace();
+                string templateId = GetString(p, "templateId") ?? string.Empty;
+                string? title = GetString(p, "title");
+                string? parentCanvasId = GetString(p, "parentCanvasId");
+                if (p.TryGetProperty("graph", out JsonElement graphEl)) {
+                    CanvasGraphIR? incoming = VibeJsonDefaults.Deserialize<CanvasGraphIR>(graphEl.GetRawText());
+                    if (incoming != null) ws.Graph = incoming;
+                }
+
+                _archiveController.MountTemplateAsCanvas(ws, _modRegistry, templateId, title, parentCanvasId);
+                ActivateWorkspace(ws);
+                return BuildWorkspacePayload(ws);
+            }
+
             case "canvas.rename": {
                 WorkspaceOpenResult ws = RequireActiveWorkspace();
                 string canvasId = GetString(p, "canvasId") ?? string.Empty;
@@ -428,6 +443,46 @@ public sealed class CanvasBridgeController : IDisposable {
                 return created;
             }
 
+            case "file.refreshNode": {
+                WorkspaceOpenResult ws = RequireActiveWorkspace();
+                string nodeId = GetString(p, "nodeId") ?? string.Empty;
+                CanvasNodeIR node = ws.Graph.Nodes.FirstOrDefault(n => n.NodeId == nodeId)
+                    ?? throw new InvalidOperationException("未找到指定节点");
+                if (string.IsNullOrWhiteSpace(node.FilePath)) {
+                    return node;
+                }
+
+                string absPath = Path.IsPathRooted(node.FilePath)
+                    ? node.FilePath
+                    : Path.GetFullPath(Path.Combine(ws.RootDir, node.FilePath.Replace('/', Path.DirectorySeparatorChar)));
+                if (!File.Exists(absPath)) {
+                    throw new FileNotFoundException($"磁盘文件不存在: {node.FilePath}");
+                }
+
+                byte[] bytes = File.ReadAllBytes(absPath);
+                node.SourceFileHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
+                node.IsFileDirty = false;
+                if (node.FileSubKind is FileMediaSubKind.Text or FileMediaSubKind.Code) {
+                    node.TextContent = VibeJsonDefaults.ReadTextUtf8(absPath);
+                }
+                node.UpdatedAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                PersistActiveWorkspace(ws);
+                return node;
+            }
+
+            case "file.readJson": {
+                WorkspaceOpenResult ws = RequireActiveWorkspace();
+                string relPath = GetString(p, "relativePath") ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(relPath)) return null;
+                string rootFull = Path.GetFullPath(ws.RootDir);
+                string absPath = Path.IsPathRooted(relPath)
+                    ? Path.GetFullPath(relPath)
+                    : Path.GetFullPath(Path.Combine(rootFull, relPath.Replace('/', Path.DirectorySeparatorChar)));
+                if (!File.Exists(absPath)) return null;
+                string raw = VibeJsonDefaults.ReadTextUtf8(absPath);
+                return JsonDocument.Parse(raw).RootElement.Clone();
+            }
+
             case "moduleIr.read": {
                 WorkspaceOpenResult ws = RequireActiveWorkspace();
                 string nodeId = GetString(p, "nodeId") ?? string.Empty;
@@ -475,8 +530,30 @@ public sealed class CanvasBridgeController : IDisposable {
                     : new List<NodeSlotIR>();
                 string? title = GetString(p, "title");
                 if (!string.IsNullOrWhiteSpace(title)) node.Title = title.Trim();
+                if (p.TryGetProperty("summary", out JsonElement sumEl) && sumEl.ValueKind == JsonValueKind.String) {
+                    node.Summary = sumEl.GetString() ?? string.Empty;
+                }
 
                 ConfigIR.IR built = ConfigIRModuleBridge.BuildIrFromModuleSlots(node.Title, slots);
+                string abs = _archiveController.SaveModuleNodeIrFile(ws.RootDir, node, built);
+                _watcherAgent.MarkSelfWrite(abs);
+                PersistActiveWorkspace(ws);
+                return new { node, irText = built.ToString() };
+            }
+
+            case "moduleIr.updateSlotValue": {
+                WorkspaceOpenResult ws = RequireActiveWorkspace();
+                string nodeId = GetString(p, "nodeId") ?? string.Empty;
+                string slotId = GetString(p, "slotId") ?? string.Empty;
+                string value = GetString(p, "value") ?? string.Empty;
+                CanvasNodeIR node = ws.Graph.Nodes.FirstOrDefault(n => n.NodeId == nodeId)
+                    ?? throw new InvalidOperationException("未找到模块节点");
+                NodeSlotIR? target = node.Slots.FirstOrDefault(s => s.SlotId == slotId);
+                if (target != null) {
+                    target.ValuePreview = value;
+                }
+
+                ConfigIR.IR built = ConfigIRModuleBridge.BuildIrFromModuleSlots(node.Title, node.Slots);
                 string abs = _archiveController.SaveModuleNodeIrFile(ws.RootDir, node, built);
                 _watcherAgent.MarkSelfWrite(abs);
                 PersistActiveWorkspace(ws);
@@ -688,6 +765,31 @@ public sealed class CanvasBridgeController : IDisposable {
             case "mod.list": {
                 _modRegistry.Reload();
                 return new {
+                    mods = _modRegistry.AllMods,
+                    templates = _modRegistry.AllTemplates,
+                    modLoadIssues = _modRegistry.LoadIssues,
+                    enabledMods = _activeWorkspace?.Manifest.EnabledMods ?? new List<string> { "core" },
+                    enabledPrototypes = _modRegistry.GetEnabledPrototypes(_activeWorkspace?.Manifest.EnabledMods ?? new List<string> { "core" }),
+                    enabledProfiles = _modRegistry.GetEnabledProfiles(_activeWorkspace?.Manifest.EnabledMods ?? new List<string> { "core" })
+                };
+            }
+
+            case "mod.installZip": {
+                string? zipPath = GetString(p, "zipPath");
+                if (string.IsNullOrWhiteSpace(zipPath)) {
+                    zipPath = OpenFileDialog("选择 VibeDream 模组包 (.zip)", "VibeDream 模组包 (*.zip)|*.zip");
+                    if (string.IsNullOrWhiteSpace(zipPath)) {
+                        return new { cancelled = true };
+                    }
+                }
+
+                (List<string> installedMods, List<string> installedTemplates) =
+                    _modRegistry.InstallModZip(zipPath, _settingsAgent.UserModsDir);
+
+                return new {
+                    cancelled = false,
+                    installedMods,
+                    installedTemplates,
                     mods = _modRegistry.AllMods,
                     templates = _modRegistry.AllTemplates,
                     modLoadIssues = _modRegistry.LoadIssues,
@@ -917,9 +1019,9 @@ public sealed class CanvasBridgeController : IDisposable {
         else {
             WorkspaceOpenResult created = _archiveController.CreateWorkspace(
                 defaultDir,
-                "文本炼金术示例工作台",
+                "新建工作台",
                 _modRegistry,
-                "text-alchemy-demo");
+                "blank");
             ActivateWorkspace(created);
         }
     }
@@ -947,6 +1049,12 @@ public sealed class CanvasBridgeController : IDisposable {
         CanvasGraphIR liveGraph,
         IEnumerable<string> executedNodeIds) {
         if (ReferenceEquals(sourceGraph, liveGraph)) return;
+        if (sourceGraph.Blackboard != null) {
+            liveGraph.Blackboard ??= new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, string> kv in sourceGraph.Blackboard) {
+                liveGraph.Blackboard[kv.Key] = kv.Value;
+            }
+        }
         HashSet<string> idSet = new(executedNodeIds, StringComparer.Ordinal);
         foreach (CanvasNodeIR src in sourceGraph.Nodes) {
             if (!idSet.Contains(src.NodeId)) continue;

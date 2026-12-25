@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text.Json;
 using ConfigIR.Helpr;
 using VibeDream.Core.Helpers;
@@ -124,6 +125,99 @@ public sealed class ModRegistryController {
 
     public bool TryGetTemplate(string templateId, out TemplatePackManifest? template) =>
         _templates.TryGetValue(templateId, out template);
+
+    /// <summary>
+    /// 从标准 .zip 模组包导入安装模组与配套模板（支持 game-dev-mod-v3.zip 结构：
+    /// 顶层包含 &lt;modId&gt;/mod.toml 与可选 templates/*.template.json，自动忽略 __pycache__ 与 .pyc）。
+    /// </summary>
+    public (List<string> InstalledMods, List<string> InstalledTemplates) InstallModZip(string zipPath, string targetModsDir) {
+        if (string.IsNullOrWhiteSpace(zipPath) || !File.Exists(zipPath)) {
+            throw new FileNotFoundException($"未找到模组压缩包: {zipPath}");
+        }
+
+        string destRoot = Path.GetFullPath(targetModsDir);
+        Directory.CreateDirectory(destRoot);
+
+        HashSet<string> installedMods = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> installedTemplates = new(StringComparer.OrdinalIgnoreCase);
+
+        using ZipArchive archive = ZipFile.OpenRead(zipPath);
+        // 检测是否全部条目都包在同一个冗余外层目录下
+        List<string> nonEmptyEntries = archive.Entries
+            .Where(e => !string.IsNullOrEmpty(e.Name))
+            .Select(e => e.FullName.Replace('\\', '/').TrimStart('/'))
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .ToList();
+
+        if (nonEmptyEntries.Count == 0) {
+            throw new InvalidOperationException("模组压缩包为空。");
+        }
+
+        // 检查是否存在直接的 mod.toml（根目录即为单模组）
+        bool rootHasModToml = nonEmptyEntries.Any(p => string.Equals(p, "mod.toml", StringComparison.OrdinalIgnoreCase));
+        string singleRootPrefix = string.Empty;
+        if (!rootHasModToml) {
+            List<string> topSegs = nonEmptyEntries
+                .Select(p => p.Split('/')[0])
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (topSegs.Count == 1
+                && !nonEmptyEntries.Any(p => string.Equals(p, $"{topSegs[0]}/mod.toml", StringComparison.OrdinalIgnoreCase))
+                && nonEmptyEntries.Any(p => p.EndsWith("/mod.toml", StringComparison.OrdinalIgnoreCase))) {
+                singleRootPrefix = topSegs[0] + "/";
+            }
+        }
+
+        string rawName = Path.GetFileNameWithoutExtension(zipPath);
+        string fallbackModFolder = string.IsNullOrWhiteSpace(rawName)
+            ? "mod"
+            : string.Concat(rawName.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+        foreach (ZipArchiveEntry entry in archive.Entries) {
+            if (string.IsNullOrEmpty(entry.Name)) continue;
+            string rel = entry.FullName.Replace('\\', '/').TrimStart('/');
+            if (!string.IsNullOrEmpty(singleRootPrefix) && rel.StartsWith(singleRootPrefix, StringComparison.OrdinalIgnoreCase)) {
+                rel = rel[singleRootPrefix.Length..];
+            }
+
+            if (string.IsNullOrWhiteSpace(rel)
+                || rel.Contains("/__pycache__/", StringComparison.OrdinalIgnoreCase)
+                || rel.StartsWith("__pycache__/", StringComparison.OrdinalIgnoreCase)
+                || rel.EndsWith(".pyc", StringComparison.OrdinalIgnoreCase)
+                || rel.StartsWith("__MACOSX/", StringComparison.OrdinalIgnoreCase)) {
+                continue;
+            }
+
+            string targetRel = rootHasModToml ? $"{fallbackModFolder}/{rel}" : rel;
+            string fullDest = Path.GetFullPath(Path.Combine(destRoot, targetRel.Replace('/', Path.DirectorySeparatorChar)));
+            if (!fullDest.StartsWith(destRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) {
+                continue; // Zip-Slip 防护
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(fullDest)!);
+            entry.ExtractToFile(fullDest, overwrite: true);
+
+            string[] parts = targetRel.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length >= 2 && string.Equals(parts[1], "mod.toml", StringComparison.OrdinalIgnoreCase)) {
+                installedMods.Add(parts[0]);
+            }
+            else if (parts.Length >= 2
+                && string.Equals(parts[0], "templates", StringComparison.OrdinalIgnoreCase)
+                && parts[^1].EndsWith(".template.json", StringComparison.OrdinalIgnoreCase)) {
+                installedTemplates.Add(Path.GetFileNameWithoutExtension(parts[^1]).Replace(".template", string.Empty));
+            }
+        }
+
+        if (installedMods.Count == 0 && installedTemplates.Count == 0) {
+            throw new InvalidOperationException("压缩包内未检测到有效的 mod.toml 或 templates/*.template.json。");
+        }
+
+        if (!_searchRoots.Any(r => string.Equals(r, destRoot, StringComparison.OrdinalIgnoreCase))) {
+            _searchRoots.Add(destRoot);
+        }
+
+        Reload();
+        return (installedMods.ToList(), installedTemplates.ToList());
+    }
 
     private void LoadTemplatesFromDir(string dir) {
         foreach (string file in Directory.GetFiles(dir, "*.template.json")) {
@@ -650,7 +744,7 @@ public sealed class ModRegistryController {
                     PrototypeId = "core.module",
                     ModId = "core",
                     DisplayName = "模块节点",
-                    Description = "文本大头 + ConfigIR 结构条目，随存档独立保存",
+                    Description = "",
                     Category = "结构与架构",
                     Extends = NodePrimitiveKind.ModuleContainer,
                     FlowMode = FlowParadigmKind.None,

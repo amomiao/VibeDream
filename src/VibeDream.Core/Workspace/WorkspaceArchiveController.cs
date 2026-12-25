@@ -93,7 +93,10 @@ public sealed class WorkspaceArchiveController {
                 }
 
                 if (node.PrimitiveKind == NodePrimitiveKind.ModuleContainer) {
-                    SaveModuleNodeIrFile(root, node, ConfigIRModuleBridge.CreateStarterClassModuleIR(node.Title));
+                    ConfigIR.IR moduleIr = node.Slots.Count > 0
+                        ? ConfigIRModuleBridge.BuildIrFromModuleSlots(node.Title, node.Slots)
+                        : ConfigIRModuleBridge.CreateStarterClassModuleIR(node.Title);
+                    SaveModuleNodeIrFile(root, node, moduleIr);
                 }
 
                 graph.Nodes.Add(node);
@@ -291,6 +294,77 @@ public sealed class WorkspaceArchiveController {
         ws.Graph = freshGraph;
         ws.GraphPath = ResolveCanvasFilePath(ws.RootDir, entry);
         SaveWorkspace(ws.RootDir, ws.Manifest, ws.Graph, cid, ws.ProjectFilePath);
+        return entry;
+    }
+
+    /// <summary> 在已有工作区的顶级画布下挂载一个模板整合包为新画布（并自动启用其所需模组） </summary>
+    public CanvasPageEntry MountTemplateAsCanvas(
+        WorkspaceOpenResult ws,
+        ModRegistryController modRegistry,
+        string templateId,
+        string? customTitle = null,
+        string? parentCanvasId = null) {
+        if (!modRegistry.TryGetTemplate(templateId, out TemplatePackManifest? template) || template == null) {
+            throw new InvalidOperationException($"未找到模板整合包: {templateId}");
+        }
+
+        // 自动启用该整合包所需的所有模组
+        foreach (string modId in template.RequiredMods) {
+            if (!ws.Manifest.EnabledMods.Contains(modId, StringComparer.OrdinalIgnoreCase)) {
+                ws.Manifest.EnabledMods.Add(modId);
+            }
+        }
+
+        // 若未指定父画布，默认挂载到第一个顶级画布下（或作为顶级画布）
+        string? resolvedParentId = parentCanvasId;
+        if (string.IsNullOrWhiteSpace(resolvedParentId) && ws.Manifest.Canvases.Count > 0) {
+            resolvedParentId = ws.Manifest.Canvases[0].CanvasId;
+        }
+
+        string title = !string.IsNullOrWhiteSpace(customTitle) ? customTitle.Trim() : template.Name;
+        CanvasPageEntry entry = CreateCanvas(ws, title, resolvedParentId);
+
+        if (template.SeedNodes.Count > 0) {
+            Dictionary<string, CanvasNodeIR> refMap = new(StringComparer.Ordinal);
+            foreach (TemplateSeedNode seed in template.SeedNodes) {
+                if (!modRegistry.TryGetPrototype(seed.PrototypeId, ws.Manifest.EnabledMods, out NodePrototypeManifest? proto) || proto == null) {
+                    continue;
+                }
+
+                CanvasNodeIR node = PrototypeFactoryHelper.CreateNodeFromPrototype(proto, seed.X, seed.Y, seed.Title);
+                if (!string.IsNullOrWhiteSpace(seed.TextContent)) {
+                    node.TextContent = seed.TextContent;
+                }
+
+                if (node.PrimitiveKind == NodePrimitiveKind.ModuleContainer) {
+                    ConfigIR.IR moduleIr = node.Slots.Count > 0
+                        ? ConfigIRModuleBridge.BuildIrFromModuleSlots(node.Title, node.Slots)
+                        : ConfigIRModuleBridge.CreateStarterClassModuleIR(node.Title);
+                    SaveModuleNodeIrFile(ws.RootDir, node, moduleIr);
+                }
+
+                ws.Graph.Nodes.Add(node);
+                if (!string.IsNullOrWhiteSpace(seed.RefKey)) {
+                    refMap[seed.RefKey] = node;
+                }
+            }
+
+            foreach (TemplateSeedEdge seedEdge in template.SeedEdges) {
+                if (refMap.TryGetValue(seedEdge.SourceRefKey, out CanvasNodeIR? src)
+                    && refMap.TryGetValue(seedEdge.TargetRefKey, out CanvasNodeIR? tgt)) {
+                    ws.Graph.Edges.Add(new CanvasEdgeIR {
+                        EdgeId = "edge_" + Guid.NewGuid().ToString("N")[..8],
+                        SourceNodeId = src.NodeId,
+                        TargetNodeId = tgt.NodeId,
+                        SemanticKind = seedEdge.SemanticKind,
+                        BranchKind = seedEdge.BranchKind,
+                        Label = seedEdge.Label ?? string.Empty
+                    });
+                }
+            }
+        }
+
+        SaveWorkspace(ws.RootDir, ws.Manifest, ws.Graph, entry.CanvasId, ws.ProjectFilePath);
         return entry;
     }
 

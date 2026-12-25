@@ -64,12 +64,12 @@ public sealed class CliEndToEndTests {
         Assert.True(string.IsNullOrEmpty(errMods));
         using JsonDocument modDoc = JsonDocument.Parse(outMods);
         Assert.True(modDoc.RootElement.GetProperty("ok").GetBoolean());
-        Assert.True(modDoc.RootElement.GetProperty("mods").GetArrayLength() >= 5);
+        Assert.True(modDoc.RootElement.GetProperty("mods").GetArrayLength() >= 2);
 
         (int codeTpl, string outTpl, _) = RunCli("template", "list", "--mods-dir", modsDir);
         Assert.Equal(0, codeTpl);
         using JsonDocument tplDoc = JsonDocument.Parse(outTpl);
-        Assert.True(tplDoc.RootElement.GetProperty("templates").GetArrayLength() >= 5);
+        Assert.True(tplDoc.RootElement.GetProperty("templates").GetArrayLength() >= 2);
     }
 
     [Fact]
@@ -80,20 +80,22 @@ public sealed class CliEndToEndTests {
         string zipPath = Path.Combine(Path.GetTempPath(), "VibeDreamCliTests", $"pkg_{Guid.NewGuid():N}.vibedream.zip");
 
         try {
-            // 1. Create workspace from text-alchemy-demo template
-            (int c1, string o1, string e1) = RunCli("ws", "create", "--dir", workDir, "--title", "CLI实测工作台", "--template", "text-alchemy-demo", "--mods-dir", modsDir);
+            // 1. Create workspace from blank template & add an execution node
+            (int c1, string o1, string e1) = RunCli("ws", "create", "--dir", workDir, "--title", "CLI实测工作台", "--template", "blank", "--mods-dir", modsDir);
             Assert.True(c1 == 0, e1);
             using (JsonDocument doc1 = JsonDocument.Parse(o1)) {
                 Assert.True(doc1.RootElement.GetProperty("ok").GetBoolean());
-                Assert.True(doc1.RootElement.GetProperty("nodeCount").GetInt32() >= 3);
             }
+
+            (int cAdd, _, string eAdd) = RunCli("node", "add", "--ws", workDir, "--proto", "core.execution", "--title", "CLI脚本节点", "--mods-dir", modsDir);
+            Assert.True(cAdd == 0, eAdd);
 
             // 2. Run real PowerShell DAG pipeline via CLI
             (int c2, string o2, string e2) = RunCli("run", "dag", "--dir", workDir, "--mods-dir", modsDir);
             Assert.True(c2 == 0, e2);
             using (JsonDocument doc2 = JsonDocument.Parse(o2)) {
                 Assert.True(doc2.RootElement.GetProperty("ok").GetBoolean());
-                Assert.Equal(2, doc2.RootElement.GetProperty("executed").GetArrayLength());
+                Assert.Equal(1, doc2.RootElement.GetProperty("executed").GetArrayLength());
             }
 
             // 3. Create & mutate ConfigIR module node via CLI
@@ -106,9 +108,9 @@ public sealed class CliEndToEndTests {
                 Assert.True(File.Exists(absIr));
             }
 
-            (int c4, string o4, string e4) = RunCli("module-ir", "set", "--dir", workDir, "--node", modNodeId, "--path", "Object:\"\" > Number:\"Health\"".Replace(" ", ""), "--value", "999", "--mods-dir", modsDir);
+            (int c4, string o4, string e4) = RunCli("module-ir", "set", "--dir", workDir, "--node", modNodeId, "--path", "Object:\"\" > String:\"ID\"".Replace(" ", ""), "--value", "svc_999", "--mods-dir", modsDir);
             Assert.True(c4 == 0, e4);
-            Assert.Contains("999", o4);
+            Assert.Contains("svc_999", o4);
 
             // 4. Explain graph for Agent
             (int c5, string o5, _) = RunCli("explain", "--dir", workDir, "--mods-dir", modsDir);
