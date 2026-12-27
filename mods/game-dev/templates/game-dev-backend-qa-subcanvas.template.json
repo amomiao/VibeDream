@@ -1,0 +1,263 @@
+{
+    "templateId":  "game-dev-backend-qa-subcanvas",
+    "name":  "【子画布挂载包】通用后端架构与实机验收闭环",
+    "description":  "可直接通过桌面端「挂载画布」挂载到任意已有项目顶级画布下：一键补齐全局数据字典、.asmdef 分层、本地复用库、世代句柄/20Hz MSPT 时钟、6 条实机性能红线、4 大玩家场景与 Core单测/整帧抓拍/帧率0报错三重自动化门禁。",
+    "category":  "游戏开发 · 子画布包",
+    "requiredMods":  [
+                         "core",
+                         "game-dev"
+                     ],
+    "seedNodes":  [
+                      {
+                          "refKey":  "b_proj_dir",
+                          "prototypeId":  "core.file.folder",
+                          "title":  "工程目录 · 目标引擎根目录",
+                          "x":  40,
+                          "y":  480,
+                          "width":  320,
+                          "height":  160,
+                          "filePath":  ""
+                      },
+                      {
+                          "refKey":  "b_dd",
+                          "prototypeId":  "game-dev.preset.data_dictionary",
+                          "title":  "单一事实源 · 全局数据字典与存档契约",
+                          "x":  40,
+                          "y":  220
+                      },
+                      {
+                          "refKey":  "b_arch",
+                          "prototypeId":  "game-dev.preset.arch_boundaries",
+                          "title":  "后端底座 · 程序集分层(.asmdef)与纯逻辑边界",
+                          "x":  420,
+                          "y":  60
+                      },
+                      {
+                          "refKey":  "b_hub",
+                          "prototypeId":  "game-dev.preset.reuse_and_hub",
+                          "title":  "后端底座 · 本地复用库与活体桥清单",
+                          "x":  420,
+                          "y":  340
+                      },
+                      {
+                          "refKey":  "b_sim",
+                          "prototypeId":  "game-dev.preset.core_simulation",
+                          "title":  "后端底座 · 世代句柄/空间索引/20Hz MSPT时钟",
+                          "x":  800,
+                          "y":  200
+                      },
+                      {
+                          "refKey":  "b_perf",
+                          "prototypeId":  "game-dev.preset.engine_guardrails",
+                          "title":  "性能红线 · 6条实机红线与存档交付",
+                          "x":  1180,
+                          "y":  60
+                      },
+                      {
+                          "refKey":  "b_play",
+                          "prototypeId":  "game-dev.preset.playtest_scenarios",
+                          "title":  "玩家验收 · 4大实机验收场景",
+                          "x":  1180,
+                          "y":  340
+                      },
+                      {
+                          "refKey":  "b_checklist",
+                          "prototypeId":  "core.checklist",
+                          "title":  "6 条 Profiler 性能红线核查单",
+                          "x":  1180,
+                          "y":  590,
+                          "width":  360,
+                          "height":  280,
+                          "checklist":  [
+                                            {
+                                                "id":  "perf_1",
+                                                "text":  "MaxCatchUp\u003c=2 \u0026 单帧Logic\u003c=14ms，开启MSPT弹性TPS",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "perf_2",
+                                                "text":  "禁周期 Destroy+Instantiate UI：独立子Canvas + 原位复用池 + 结构签名守卫",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "perf_3",
+                                                "text":  "弹道/火花/飘字全对象池化设上限，禁热路径 CreatePrimitive/字符串哈希",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "perf_4",
+                                                "text":  "大军团(\u003e128/\u003e400)自动 2/4 帧错峰 BT；无目标扫描加 0.25s 退避",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "perf_5",
+                                                "text":  "全域 ProfilerMarker + 单 bool 性能隔离开关",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "perf_6",
+                                                "text":  "Reload Scene Only 下所有 static 在 SubsystemRegistration 显式清理",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            }
+                                        ]
+                      },
+                      {
+                          "refKey":  "b_core",
+                          "prototypeId":  "game-dev.core_test_gate",
+                          "title":  "执行 · Core 离线单测与数值模拟门禁",
+                          "x":  1560,
+                          "y":  40
+                      },
+                      {
+                          "refKey":  "b_cap",
+                          "prototypeId":  "game-dev.unity_playmode_capture",
+                          "title":  "执行 · 引擎实机整帧抓拍(世界+HUD)",
+                          "x":  1560,
+                          "y":  260
+                      },
+                      {
+                          "refKey":  "b_fps",
+                          "prototypeId":  "game-dev.perf_sample_gate",
+                          "title":  "执行 · 实机帧率/MSPT/0报错门禁",
+                          "x":  1560,
+                          "y":  480
+                      },
+                      {
+                          "refKey":  "b_gate",
+                          "prototypeId":  "core.human_gate",
+                          "title":  "后端与性能放行门禁 (True交付/False返工)",
+                          "x":  1960,
+                          "y":  240,
+                          "width":  320,
+                          "height":  210,
+                          "humanGate":  {
+                                            "gateMode":  "pause_for_human",
+                                            "approvalStatus":  "pending",
+                                            "humanFeedback":  "",
+                                            "writeBlackboardKey":  "perf_passed",
+                                            "promptSummary":  "核查 Core 单测、1080P 实机抓拍、帧率/0报错门禁与 6 条性能红线核查单；无人值守可切 auto_pass"
+                                        }
+                      }
+                  ],
+    "seedEdges":  [
+                      {
+                          "sourceRefKey":  "b_proj_dir",
+                          "targetRefKey":  "b_dd",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "绑定目标工程根目录"
+                      },
+                      {
+                          "sourceRefKey":  "b_dd",
+                          "targetRefKey":  "b_arch",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "数据模型归属 Data/Core"
+                      },
+                      {
+                          "sourceRefKey":  "b_dd",
+                          "targetRefKey":  "b_hub",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "零符号冲突校验"
+                      },
+                      {
+                          "sourceRefKey":  "b_arch",
+                          "targetRefKey":  "b_sim",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "Pure Core 零引擎依赖"
+                      },
+                      {
+                          "sourceRefKey":  "b_hub",
+                          "targetRefKey":  "b_sim",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "复用基座装配"
+                      },
+                      {
+                          "sourceRefKey":  "b_sim",
+                          "targetRefKey":  "b_perf",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "时钟与0-GC约束"
+                      },
+                      {
+                          "sourceRefKey":  "b_sim",
+                          "targetRefKey":  "b_play",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "行为与存档还原"
+                      },
+                      {
+                          "sourceRefKey":  "b_perf",
+                          "targetRefKey":  "b_core",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "离线单测+模拟"
+                      },
+                      {
+                          "sourceRefKey":  "b_perf",
+                          "targetRefKey":  "b_fps",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "帧率\u003c=16.6ms \u0026 0报错"
+                      },
+                      {
+                          "sourceRefKey":  "b_checklist",
+                          "targetRefKey":  "b_fps",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "6条红线逐项核查"
+                      },
+                      {
+                          "sourceRefKey":  "b_play",
+                          "targetRefKey":  "b_cap",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "4大场景关键帧抓拍"
+                      },
+                      {
+                          "sourceRefKey":  "b_core",
+                          "targetRefKey":  "b_gate",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "core_tests_passed"
+                      },
+                      {
+                          "sourceRefKey":  "b_cap",
+                          "targetRefKey":  "b_gate",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "1080P实机图"
+                      },
+                      {
+                          "sourceRefKey":  "b_fps",
+                          "targetRefKey":  "b_gate",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "perf_passed"
+                      },
+                      {
+                          "sourceRefKey":  "b_gate",
+                          "targetRefKey":  "b_perf",
+                          "semanticKind":  "normal",
+                          "branchKind":  "falseBranch",
+                          "label":  "False · 按诊断返工"
+                      }
+                  ],
+    "subCanvases":  [
+
+                    ],
+    "ownerModId":  "game-dev",
+    "ownerModName":  "游戏开发全链路模组",
+    "tags":  [
+                 "游戏开发"
+             ]
+}

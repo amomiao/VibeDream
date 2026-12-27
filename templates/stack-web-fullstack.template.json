@@ -1,0 +1,112 @@
+{
+  "templateId": "stack-web-fullstack",
+  "name": "技术栈 · 现代 Web 全栈（React 18 + .NET API）",
+  "description": "提炼自全局技能库 Web：React 18 + TS + Tailwind + Zustand + TanStack Query + .NET Minimal API，聚焦单点契约源、双轨状态、动态 i18n、Storefront/三栏 UI 与极速自检。",
+  "category": "技术栈模板",
+  "ownerModId": "core",
+  "ownerModName": "内置基础与技术栈",
+  "tags": ["技术栈"],
+  "requiredMods": ["core"],
+  "seedNodes": [
+    {
+      "refKey": "grp_contract",
+      "prototypeId": "core.group",
+      "title": "阶段 1 · 契约源与后端垂直切片",
+      "x": 40,
+      "y": 40,
+      "width": 390,
+      "height": 420,
+      "group": { "fillColor": "#3b82f6", "stageTag": "后端与契约", "collapsed": false }
+    },
+    {
+      "refKey": "w_ssot",
+      "prototypeId": "core.text",
+      "title": "单点契约源 (SSOT)",
+      "x": 65,
+      "y": 110,
+      "width": 340,
+      "height": 145,
+      "textContent": "### 防契约漂移\n- 禁止前后端各写一份 DTO：以 OpenAPI / 共享 Schema 作为唯一真源生成前端类型\n- **垂直切片 (Vertical Slice)**：按业务域组织 API 端点、校验器与服务\n- 单控制台聚合开发流（`concurrently`），避免孤儿进程占端口"
+    },
+    {
+      "refKey": "w_cfg",
+      "prototypeId": "core.text",
+      "title": "轻量配置与动态 i18n",
+      "x": 65,
+      "y": 275,
+      "width": 340,
+      "height": 160,
+      "textContent": "### 本地化与持久化\n- 保留注释的文本配置底座，避免无必要引入重型数据库\n- 严禁硬编码魔术文案，使用语义键 / FNV1a 哈希驱动动态本地化\n- 磁盘落盘走原子写（临时文件 + 替换）防止断电损坏"
+    },
+    {
+      "refKey": "grp_fe",
+      "prototypeId": "core.group",
+      "title": "阶段 2 · 双轨状态与桌面级 UI 范式",
+      "x": 460,
+      "y": 40,
+      "width": 390,
+      "height": 420,
+      "group": { "fillColor": "#a855f7", "stageTag": "前端架构", "collapsed": false }
+    },
+    {
+      "refKey": "w_state",
+      "prototypeId": "core.text",
+      "title": "TanStack Query + Zustand 双轨",
+      "x": 485,
+      "y": 110,
+      "width": 340,
+      "height": 145,
+      "textContent": "### 状态分层\n- **服务端状态** → TanStack Query（缓存、失效、重试、竞态取消）\n- **客户端瞬态** → Zustand（细粒度 selector 防全树重渲染）\n- 切换实体前取消防抖定时器并隔离异步写回竞态"
+    },
+    {
+      "refKey": "w_ui",
+      "prototypeId": "core.text",
+      "title": "Storefront / 三栏 IM 设计系统",
+      "x": 485,
+      "y": 275,
+      "width": 340,
+      "height": 160,
+      "textContent": "### 可复用布局模式\n- **Storefront 资产列表**：左侧分面筛选 + 顶部搜索排序视图切换 + 卡片/紧凑列表双模\n- **NTQQ 三栏工作台**：导航窄栏 + 列表栏 + 主内容区，Design Tokens 统一主题色\n- 所有列表支持虚拟滚动或分组折叠，避免海量 DOM 卡顿"
+    },
+    {
+      "refKey": "grp_ci",
+      "prototypeId": "core.group",
+      "title": "阶段 3 · 毫秒级自检护栏",
+      "x": 880,
+      "y": 40,
+      "width": 360,
+      "height": 420,
+      "group": { "fillColor": "#10b981", "stageTag": "质量门禁", "collapsed": false }
+    },
+    {
+      "refKey": "w_sec",
+      "prototypeId": "core.text",
+      "title": "安全与依赖治理",
+      "x": 905,
+      "y": 110,
+      "width": 310,
+      "height": 135,
+      "textContent": "### 基本底线\n- 定期执行 `npm audit` 修复 Critical/High 漏洞\n- 后端接口严格校验路径边界、CORS 与输入长度\n- `process` 启动统一使用 `ArgumentList` 杜绝命令注入"
+    },
+    {
+      "refKey": "w_check",
+      "prototypeId": "core.checklist",
+      "title": "全栈门禁清单",
+      "x": 905,
+      "y": 265,
+      "width": 310,
+      "height": 175,
+      "checklist": [
+        { "id": "web_1", "text": "前后端 DTO 契约同步且 tsc --noEmit 零错误", "status": "todo", "note": "" },
+        { "id": "web_2", "text": "Biome Lint 与 Vitest 单元测试全绿", "status": "todo", "note": "" },
+        { "id": "web_3", "text": "Storefront/三栏响应式与主题对比度核验", "status": "todo", "note": "" },
+        { "id": "web_4", "text": "开发脚本无孤儿端口残留", "status": "todo", "note": "" }
+      ]
+    }
+  ],
+  "seedEdges": [
+    { "sourceRefKey": "w_ssot", "targetRefKey": "w_state", "semanticKind": "normal", "branchKind": "default", "label": "生成类型" },
+    { "sourceRefKey": "w_cfg", "targetRefKey": "w_ui", "semanticKind": "normal", "branchKind": "default", "label": "动态 i18n" },
+    { "sourceRefKey": "w_state", "targetRefKey": "w_check", "semanticKind": "normal", "branchKind": "default", "label": "门禁校验" }
+  ]
+}

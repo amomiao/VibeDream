@@ -1,0 +1,112 @@
+{
+  "templateId": "stack-photino-blazor",
+  "name": "技术栈 · Photino.NET + Blazor 轻量桌面端",
+  "description": "提炼自全局技能库 Photino / CSS：轻量跨平台桌面容器、STA 线程模型封存、P/Invoke 防 GC 崩溃、TCS 异步 JSON-RPC 与免端口资源托管蓝图。",
+  "category": "技术栈模板",
+  "ownerModId": "core",
+  "ownerModName": "内置基础与技术栈",
+  "tags": ["技术栈"],
+  "requiredMods": ["core"],
+  "seedNodes": [
+    {
+      "refKey": "grp_core",
+      "prototypeId": "core.group",
+      "title": "阶段 1 · 宿主架构与原生互操作",
+      "x": 40,
+      "y": 40,
+      "width": 390,
+      "height": 420,
+      "group": { "fillColor": "#6366f1", "stageTag": "宿主层", "collapsed": false }
+    },
+    {
+      "refKey": "p_arch",
+      "prototypeId": "core.text",
+      "title": "门面优先与显式装配",
+      "x": 65,
+      "y": 110,
+      "width": 340,
+      "height": 140,
+      "textContent": "### 架构铁律\n- **门面优先 + 二级分治**：杜绝巨石窗口类与重型 DI 容器过度装配\n- **显式上下文 (Explicit Context)**：核心服务通过构造函数清晰注入，便于单测与排查\n- **STA 线程封存**：所有窗口创建与 UI 回调严格调度回主线程"
+    },
+    {
+      "refKey": "p_pinvoke",
+      "prototypeId": "core.text",
+      "title": "P/Invoke 与委托防 GC 崩溃",
+      "x": 65,
+      "y": 270,
+      "width": 340,
+      "height": 165,
+      "textContent": "### 互操作守卫\n- 传给非托管代码的回调委托必须保存静态/实例强引用，防止被 GC 回收后闪退\n- 字符串/缓冲区编组显式指定 UTF-8 / UTF-16 与生命周期\n- 异常不得穿越原生回调边界，外层统一捕获并记录结构化日志"
+    },
+    {
+      "refKey": "grp_bridge",
+      "prototypeId": "core.group",
+      "title": "阶段 2 · 免端口托管与双向通信",
+      "x": 460,
+      "y": 40,
+      "width": 390,
+      "height": 420,
+      "group": { "fillColor": "#0ea5e9", "stageTag": "通信层", "collapsed": false }
+    },
+    {
+      "refKey": "p_rpc",
+      "prototypeId": "core.text",
+      "title": "TCS 异步 JSON-RPC 通道",
+      "x": 485,
+      "y": 110,
+      "width": 340,
+      "height": 145,
+      "textContent": "### 通信模式\n- 用 `TaskCompletionSource` 管理请求-响应配对与超时取消\n- **Custom Scheme 免端口托管**：不占用本机 TCP 端口，规避防火墙拦截与孤儿端口残留\n- 静态资源支持增量刷新与 MIME 类型显式映射"
+    },
+    {
+      "refKey": "p_css",
+      "prototypeId": "core.text",
+      "title": "Blazor / MudBlazor 布局排障",
+      "x": 485,
+      "y": 275,
+      "width": 340,
+      "height": 160,
+      "textContent": "### 跨层 CSS 规约\n- 先确认 scoped CSS 是否命中组件真实 DOM（`::deep` 穿透检查）\n- 检查 `height: 100%` / `flex: 1` / `min-height: 0` 完整尺寸链\n- 分隔条拖动期间屏蔽内层 iframe/WebView 指针吞噬"
+    },
+    {
+      "refKey": "grp_pub",
+      "prototypeId": "core.group",
+      "title": "阶段 3 · 单文件发布与验收",
+      "x": 880,
+      "y": 40,
+      "width": 360,
+      "height": 420,
+      "group": { "fillColor": "#10b981", "stageTag": "交付门禁", "collapsed": false }
+    },
+    {
+      "refKey": "p_publish",
+      "prototypeId": "core.text",
+      "title": "PublishSingleFile 与依赖分发",
+      "x": 905,
+      "y": 110,
+      "width": 310,
+      "height": 135,
+      "textContent": "### 发布要点\n- 原生 `.dll`/`.so` 需配置 `IncludeNativeLibrariesForSelfExtract`\n- 资源目录（如配置/模板）保持外置可读写，避免只读打包冲突\n- 启动失败写入本地诊断日志，避免无声退出"
+    },
+    {
+      "refKey": "p_check",
+      "prototypeId": "core.checklist",
+      "title": "发布验收清单",
+      "x": 905,
+      "y": 265,
+      "width": 310,
+      "height": 175,
+      "checklist": [
+        { "id": "ph_1", "text": "STA 线程与 P/Invoke 委托强引用核查完成", "status": "todo", "note": "" },
+        { "id": "ph_2", "text": "免端口 Custom Scheme 加载静态资源正常", "status": "todo", "note": "" },
+        { "id": "ph_3", "text": "TCS JSON-RPC 超时与异常回传单测通过", "status": "todo", "note": "" },
+        { "id": "ph_4", "text": "单文件发布在干净目录冷启动成功", "status": "todo", "note": "" }
+      ]
+    }
+  ],
+  "seedEdges": [
+    { "sourceRefKey": "p_arch", "targetRefKey": "p_rpc", "semanticKind": "normal", "branchKind": "default", "label": "显式注入" },
+    { "sourceRefKey": "p_rpc", "targetRefKey": "p_css", "semanticKind": "normal", "branchKind": "default", "label": "UI 渲染" },
+    { "sourceRefKey": "p_css", "targetRefKey": "p_check", "semanticKind": "normal", "branchKind": "default", "label": "验收" }
+  ]
+}

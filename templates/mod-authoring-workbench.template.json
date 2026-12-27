@@ -1,0 +1,297 @@
+{
+    "templateId":  "mod-authoring-workbench",
+    "name":  "VibeDream 模组开发工坊 · 规范、自检与打包全闭环",
+    "description":  "沉淀自 config-studio 模组开发与 Momocraft/Millenaire（3,968 文件 / 1,683 JSON）真实压测经验的通用模组开发模板（仅依赖 Core）。内置一键模组规范静态检查、一键打包 .zip、交付核查清单、双语翻译规范与宿主协议速查子画布。",
+    "category":  "模组开发",
+    "requiredMods":  [
+                         "core"
+                     ],
+    "seedNodes":  [
+                      {
+                          "refKey":  "grp_spec",
+                          "prototypeId":  "core.group",
+                          "title":  "一、目标定位、无语义边界与避坑铁律",
+                          "x":  40,
+                          "y":  40,
+                          "width":  1160,
+                          "height":  470,
+                          "group":  {
+                                        "fillColor":  "rgba(56, 189, 248, 0.08)",
+                                        "stageTag":  "Step 1",
+                                        "collapsed":  false
+                                    }
+                      },
+                      {
+                          "refKey":  "grp_lint",
+                          "prototypeId":  "core.group",
+                          "title":  "二、便利翻译可视化与自动化规范自检",
+                          "x":  1240,
+                          "y":  40,
+                          "width":  820,
+                          "height":  470,
+                          "group":  {
+                                        "fillColor":  "rgba(168, 85, 247, 0.08)",
+                                        "stageTag":  "Step 2",
+                                        "collapsed":  false
+                                    }
+                      },
+                      {
+                          "refKey":  "grp_pack",
+                          "prototypeId":  "core.group",
+                          "title":  "三、门禁分流、只读压测与一键打包 .zip",
+                          "x":  40,
+                          "y":  550,
+                          "width":  1160,
+                          "height":  450,
+                          "group":  {
+                                        "fillColor":  "rgba(16, 185, 129, 0.08)",
+                                        "stageTag":  "Step 3",
+                                        "collapsed":  false
+                                    }
+                      },
+                      {
+                          "refKey":  "grp_deliver",
+                          "prototypeId":  "core.group",
+                          "title":  "四、交付核查清单与协议速查入口",
+                          "x":  1240,
+                          "y":  550,
+                          "width":  820,
+                          "height":  450,
+                          "group":  {
+                                        "fillColor":  "rgba(245, 158, 11, 0.08)",
+                                        "stageTag":  "Step 4",
+                                        "collapsed":  false
+                                    }
+                      },
+                      {
+                          "refKey":  "src_mod_dir",
+                          "prototypeId":  "core.file.folder",
+                          "title":  "目标模组源码目录 (mods/\u003cmodId\u003e)",
+                          "x":  80,
+                          "y":  120
+                      },
+                      {
+                          "refKey":  "note_iron_rules",
+                          "prototypeId":  "core.text",
+                          "title":  "本轮实战避坑铁律（必读）",
+                          "x":  420,
+                          "y":  110,
+                          "width":  360,
+                          "height":  360,
+                          "textContent":  "## 模组开发 7 条硬性经验\n\n1. **零手写字符串参数**：`profiles/*.json` 优先用 `boolean` \u003e `chips`/`select` \u003e `range`，并配齐中文 `option_labels`。\n2. **防 `run_node.py` 导入报错**：宿主会把脚本复制到运行目录执行，导入同级 `_common.py` **必须**优先加入 `Path(os.environ[\u0027VIBEDREAM_MOD_DIR\u0027]) / \u0027scripts\u0027`。\n3. **UTF-8 BOM 兼容**：Windows 下 `vibedream.exe` 输出带 BOM，Python 读取 stdout/JSON 统一用 `encoding=\u0027utf-8-sig\u0027`。\n4. **槽位连线锚定**：模块节点槽位 ID 统一对齐 `ir_{i}_{key}`，改 Tag/译名写 `.ir` 时使用 `refreshSlots: false`，防嵌套边掉回大头。\n5. **只读保护**：外部样本目录只挂 `allowedReadOnlyRoots`，产物统一落盘到 `.runtime/out/`。\n6. **大规模防卡死**：支持路径模式聚类、噪音目录过滤（`languages/`、`_docs/`）与动态字典 `Map\u003cK,V\u003e` 自动折叠。\n7. **严禁覆写受限环境变量**：禁止在 `mod.toml` `[[settings]]` 覆写 `PATH` / `PYTHONPATH` / `VIBEDREAM_PYTHON_EXE`。"
+                      },
+                      {
+                          "refKey":  "note_py_skeleton",
+                          "prototypeId":  "core.text",
+                          "title":  "Python 脚本标准导入骨架",
+                          "x":  810,
+                          "y":  110,
+                          "width":  350,
+                          "height":  360,
+                          "textContent":  "```python\nimport json, os, sys\nfrom pathlib import Path\n\n_mod_dir = os.environ.get(\"VIBEDREAM_MOD_DIR\", \"\")\nsys.path.insert(\n    0,\n    str(Path(_mod_dir) / \"scripts\") if _mod_dir\n    else str(Path(__file__).resolve().parent),\n)\n\n# 实时进度协议\nprint(\"VIBEDREAM_PROGRESS:\" + json.dumps({\n    \"percent\": 50,\n    \"stage\": \"run\",\n    \"message\": \"处理中...\"\n}, ensure_ascii=False), flush=True)\n\n# 输出清单写入 $VIBEDREAM_OUTPUT_DIR/run_output.json\n# 可选字段: outputKind=\"markdown\" | \"compare-slider\" | \"contact-sheet\"\n#           outputs[] / blackboardWrites{} / graphPatchPath\n```"
+                      },
+                      {
+                          "refKey":  "note_i18n",
+                          "prototypeId":  "core.text",
+                          "title":  "双语翻译与可视化规范",
+                          "x":  1280,
+                          "y":  110,
+                          "width":  340,
+                          "height":  360,
+                          "textContent":  "## 便利翻译与零篡改原则\n\n- **原键不动**：底层配置键永远保持原样，中文展示通过 Tag 承载：\n  - `vibe.label` → 槽位中文译名\n  - `vibe.desc` → 悬停说明与译注\n  - `vibe.widget = \"color\"` → 可点击取色块\n  - `vibe.mapSummary = \"true\"` → 紫靛色 `字典` 徽章\n- **类名汉化**：模块节点 `Title` 采用 `中文类名 (PascalName)`，嵌套子类采用 `父类 · 子属性名`。\n- **词典维护**：随模组内置 `glossary/common_zh_cn.json`，支持 `export-i18n` / `apply-i18n` 批量补译。"
+                      },
+                      {
+                          "refKey":  "exec_lint",
+                          "prototypeId":  "core.execution",
+                          "title":  "一键模组规范静态检查",
+                          "x":  1660,
+                          "y":  160,
+                          "width":  360,
+                          "height":  220,
+                          "executionScriptKind":  "Python",
+                          "executionTimeoutMs":  60000,
+                          "executionScriptContent":  "import json, os, re, sys\nfrom pathlib import Path\n\npayload = json.loads(Path(os.environ[\u0027VIBEDREAM_INPUT_JSON\u0027]).read_text(encoding=\u0027utf-8-sig\u0027))\nout_dir = Path(os.environ[\u0027VIBEDREAM_OUTPUT_DIR\u0027])\nws_root = Path(os.environ.get(\u0027VIBEDREAM_WORKSPACE_ROOT\u0027) or out_dir.parent)\nout_dir.mkdir(parents=True, exist_ok=True)\n\ndef emit(pct, stage, msg):\n    print(\u0027VIBEDREAM_PROGRESS:\u0027 + json.dumps({\u0027percent\u0027: pct, \u0027stage\u0027: stage, \u0027message\u0027: msg}, ensure_ascii=False), flush=True)\n\nmod_dir = None\nfor inp in payload.get(\u0027inputs\u0027, []):\n    cand = (inp.get(\u0027fileAbsolutePath\u0027) or inp.get(\u0027textValue\u0027) or \u0027\u0027).strip()\n    if cand and os.path.isdir(cand):\n        mod_dir = Path(cand)\n        break\nif not mod_dir:\n    print(\u0027请先将「目标模组源码目录 (mods/\u003cmodId\u003e)」连入本节点上游。\u0027, file=sys.stderr)\n    sys.exit(1)\n\nemit(20, \u0027lint\u0027, f\u0027正在检查模组目录: {mod_dir.name}\u0027)\nerrors, warnings, checks = [], [], []\ntoml_path = mod_dir / \u0027mod.toml\u0027\nmod_id, mod_ver = mod_dir.name, \u00270.0.0\u0027\nblocked_env = {\u0027PATH\u0027, \u0027PYTHONPATH\u0027, \u0027PYTHONHOME\u0027, \u0027VIBEDREAM_PYTHON_EXE\u0027, \u0027DOTNET_STARTUP_HOOKS\u0027}\n\nif not toml_path.is_file():\n    errors.append(\u0027缺少 mod.toml 清单文件\u0027)\nelse:\n    t = toml_path.read_text(encoding=\u0027utf-8-sig\u0027)\n    m_id = re.search(r\u0027(?m)^id\\s*=\\s*\"([^\"]+)\"\u0027, t)\n    m_ver = re.search(r\u0027(?m)^version\\s*=\\s*\"([^\"]+)\"\u0027, t)\n    if m_id: mod_id = m_id.group(1)\n    else: errors.append(\u0027mod.toml 缺少 id 字段\u0027)\n    if m_ver: mod_ver = m_ver.group(1)\n    else: warnings.append(\u0027mod.toml 缺少 version 字段\u0027)\n    if \u0027[[nodes]]\u0027 not in t:\n        errors.append(\u0027mod.toml 未声明任何 [[nodes]]\u0027)\n    for ev in re.findall(r\u0027(?m)^env_var\\s*=\\s*\"([^\"]+)\"\u0027, t):\n        if ev.upper() in blocked_env:\n            errors.append(f\u0027[[settings]] 禁止覆写受限环境变量: {ev}\u0027)\n    checks.append((\u0027mod.toml 清单\u0027, \u0027✅ 通过\u0027 if not any(\u0027mod.toml\u0027 in e for e in errors) else \u0027❌ 失败\u0027))\n\nprof_dir = mod_dir / \u0027profiles\u0027\nprof_count = 0\nif prof_dir.is_dir():\n    idx_path = prof_dir / \u0027index.json\u0027\n    if not idx_path.is_file():\n        warnings.append(\u0027存在 profiles/ 但缺少 index.json\u0027)\n    else:\n        idx_data = json.loads(idx_path.read_text(encoding=\u0027utf-8-sig\u0027))\n        for item in idx_data.get(\u0027profiles\u0027, []):\n            pf = prof_dir / item.get(\u0027config_file\u0027, \u0027\u0027)\n            if not pf.is_file():\n                errors.append(f\u0027profile 文件缺失: {pf.name}\u0027)\n                continue\n            prof_count += 1\n            pd = json.loads(pf.read_text(encoding=\u0027utf-8-sig\u0027))\n            params = pd.get(\u0027parameters\u0027, {})\n            schemas = pd.get(\u0027parameter_schemas\u0027, {})\n            for pk in params:\n                sc = schemas.get(pk)\n                if not sc:\n                    warnings.append(f\u0027{pf.name}: 参数 {pk} 未声明 parameter_schemas\u0027)\n                else:\n                    ct = sc.get(\u0027control_type\u0027, \u0027\u0027)\n                    if ct in (\u0027select\u0027, \u0027chips\u0027) and not sc.get(\u0027option_labels\u0027):\n                        warnings.append(f\u0027{pf.name}: 枚举参数 {pk} 缺少中文 option_labels\u0027)\n                    if ct == \u0027string\u0027:\n                        warnings.append(f\u0027{pf.name}: 参数 {pk} 使用 string 控件，建议改为 chips/select/boolean/range\u0027)\n    checks.append((f\u0027profiles/*.json ({prof_count})\u0027, \u0027✅ 已检查\u0027))\n\nscript_dir = mod_dir / \u0027scripts\u0027\npy_count = 0\nif script_dir.is_dir():\n    for py in sorted(script_dir.glob(\u0027*.py\u0027)):\n        py_count += 1\n        if py.name.startswith(\u0027_\u0027):\n            continue\n        src = py.read_text(encoding=\u0027utf-8-sig\u0027)\n        if re.search(r\u0027(?m)^\\s*(import|from)\\s+_\\w+\u0027, src) and \u0027VIBEDREAM_MOD_DIR\u0027 not in src:\n            errors.append(f\u0027{py.name}: 导入了同级 _*.py 但未处理 VIBEDREAM_MOD_DIR/scripts（运行时会 ModuleNotFoundError）\u0027)\n        if \u0027VIBEDREAM_PROGRESS:\u0027 not in src:\n            warnings.append(f\u0027{py.name}: 未输出 VIBEDREAM_PROGRESS 实时进度行\u0027)\n    checks.append((f\u0027scripts/*.py ({py_count})\u0027, \u0027✅ 已检查\u0027))\n\ngloss_dir = mod_dir / \u0027glossary\u0027\nif gloss_dir.is_dir():\n    for gj in sorted(gloss_dir.glob(\u0027*.json\u0027)):\n        json.loads(gj.read_text(encoding=\u0027utf-8-sig\u0027))\n    checks.append((\u0027glossary/*.json\u0027, \u0027✅ JSON 有效\u0027))\n\npassed = len(errors) == 0\nlines = [\n    f\u0027### 模组规范静态检查：`{mod_id}` v{mod_ver}\u0027,\n    \u0027\u0027,\n    f\u0027- **结果**: {\"✅ 通过\" if passed else \"❌ 未通过\"}（错误 **{len(errors)}** / 警告 **{len(warnings)}**）\u0027,\n    \u0027\u0027,\n    \u0027| 检查项 | 状态 |\u0027,\n    \u0027| --- | --- |\u0027,\n]\nlines.extend([f\u0027| {k} | {v} |\u0027 for k, v in checks])\nif errors:\n    lines += [\u0027\u0027, \u0027#### 错误（必须修复）\u0027] + [f\u0027- ❌ {e}\u0027 for e in errors]\nif warnings:\n    lines += [\u0027\u0027, \u0027#### 警告（建议优化）\u0027] + [f\u0027- ⚠️ {w}\u0027 for w in warnings[:20]]\nmd = \u0027\\n\u0027.join(lines) + \u0027\\n\u0027\n(out_dir / \u0027mod_lint_report.md\u0027).write_text(md, encoding=\u0027utf-8\u0027)\nrel_md = os.path.relpath(str(out_dir / \u0027mod_lint_report.md\u0027), str(ws_root)).replace(\u0027\\\\\u0027, \u0027/\u0027)\n(out_dir / \u0027run_output.json\u0027).write_text(json.dumps({\n    \u0027title\u0027: f\u0027自检{\"通过\" if passed else \"失败\"} ({len(errors)}E/{len(warnings)}W)\u0027,\n    \u0027outputKind\u0027: \u0027markdown\u0027,\n    \u0027textPreview\u0027: md,\n    \u0027fileRelativePath\u0027: rel_md,\n    \u0027blackboardWrites\u0027: {\n        \u0027modLintPassed\u0027: \u0027true\u0027 if passed else \u0027false\u0027,\n        \u0027modLintErrors\u0027: str(len(errors)),\n        \u0027modLintWarnings\u0027: str(len(warnings)),\n        \u0027modId\u0027: mod_id,\n        \u0027modVersion\u0027: mod_ver,\n    }\n}, ensure_ascii=False, indent=2), encoding=\u0027utf-8\u0027)\nemit(100, \u0027done\u0027, f\u0027自检完成: {len(errors)} 错误 / {len(warnings)} 警告\u0027)\nprint(f\u0027Lint {mod_id}: errors={len(errors)}, warnings={len(warnings)}\u0027)\nsys.exit(0 if passed else 1)\n"
+                      },
+                      {
+                          "refKey":  "gate_lint",
+                          "prototypeId":  "core.bt.condition",
+                          "title":  "规范检查门禁",
+                          "x":  80,
+                          "y":  660,
+                          "behaviorOverrides":  {
+                                                    "blackboardKey":  "modLintPassed",
+                                                    "compareOp":  "eq",
+                                                    "compareValue":  "true",
+                                                    "intentExpression":  "模组静态检查 0 错误后才允许打包 .zip"
+                                                }
+                      },
+                      {
+                          "refKey":  "src_sample_dir",
+                          "prototypeId":  "core.file.folder",
+                          "title":  "只读测试 / 压测样本目录",
+                          "x":  420,
+                          "y":  760
+                      },
+                      {
+                          "refKey":  "exec_pack",
+                          "prototypeId":  "core.execution",
+                          "title":  "一键打包模组 .zip",
+                          "x":  420,
+                          "y":  610,
+                          "width":  350,
+                          "height":  120,
+                          "executionScriptKind":  "Python",
+                          "executionTimeoutMs":  60000,
+                          "executionScriptContent":  "import json, os, re, sys, zipfile\nfrom pathlib import Path\n\npayload = json.loads(Path(os.environ[\u0027VIBEDREAM_INPUT_JSON\u0027]).read_text(encoding=\u0027utf-8-sig\u0027))\nout_dir = Path(os.environ[\u0027VIBEDREAM_OUTPUT_DIR\u0027])\nws_root = Path(os.environ.get(\u0027VIBEDREAM_WORKSPACE_ROOT\u0027) or out_dir.parent)\nout_dir.mkdir(parents=True, exist_ok=True)\n\ndef emit(pct, stage, msg):\n    print(\u0027VIBEDREAM_PROGRESS:\u0027 + json.dumps({\u0027percent\u0027: pct, \u0027stage\u0027: stage, \u0027message\u0027: msg}, ensure_ascii=False), flush=True)\n\nmod_dir = None\nfor inp in payload.get(\u0027inputs\u0027, []):\n    cand = (inp.get(\u0027fileAbsolutePath\u0027) or inp.get(\u0027textValue\u0027) or \u0027\u0027).strip()\n    if cand and os.path.isdir(cand) and (Path(cand) / \u0027mod.toml\u0027).is_file():\n        mod_dir = Path(cand)\n        break\nif not mod_dir:\n    print(\u0027未检测到含 mod.toml 的上游模组目录。\u0027, file=sys.stderr)\n    sys.exit(1)\n\ntoml_text = (mod_dir / \u0027mod.toml\u0027).read_text(encoding=\u0027utf-8-sig\u0027)\nm_id = re.search(r\u0027(?m)^id\\s*=\\s*\"([^\"]+)\"\u0027, toml_text)\nm_ver = re.search(r\u0027(?m)^version\\s*=\\s*\"([^\"]+)\"\u0027, toml_text)\nmod_id = m_id.group(1) if m_id else mod_dir.name\nmod_ver = m_ver.group(1) if m_ver else \u00271.0.0\u0027\nskip_dirs = {\u0027__pycache__\u0027, \u0027.git\u0027, \u0027node_modules\u0027, \u0027.vs\u0027, \u0027bin\u0027, \u0027obj\u0027}\nskip_exts = {\u0027.pyc\u0027, \u0027.pyo\u0027}\n\nzip_path = out_dir / f\u0027{mod_id}-v{mod_ver}.zip\u0027\nemit(25, \u0027pack\u0027, f\u0027正在打包 {zip_path.name} ...\u0027)\npacked = []\nwith zipfile.ZipFile(zip_path, \u0027w\u0027, compression=zipfile.ZIP_DEFLATED) as zf:\n    for root, dirs, files in os.walk(mod_dir):\n        dirs[:] = sorted(d for d in dirs if d not in skip_dirs)\n        for fn in sorted(files):\n            if fn == \u0027.DS_Store\u0027 or Path(fn).suffix.lower() in skip_exts:\n                continue\n            full = Path(root) / fn\n            rel = full.relative_to(mod_dir).as_posix()\n            arcname = f\u0027{mod_id}/{rel}\u0027\n            zf.write(full, arcname)\n            packed.append(arcname)\n\nsize_kb = zip_path.stat().st_size / 1024.0\nrel_zip = os.path.relpath(str(zip_path), str(ws_root)).replace(\u0027\\\\\u0027, \u0027/\u0027)\nmd = (\n    f\u0027### 模组打包完成：`{zip_path.name}`\\n\\n\u0027\n    f\u0027- **文件数**: **{len(packed)}** | **体积**: {size_kb:.1f} KB\\n\u0027\n    f\u0027- **产物路径**: `{rel_zip}`\\n\u0027\n    f\u0027- **已自动排除**: `__pycache__` / `.pyc` / `.git` / `node_modules`\\n\u0027\n)\n(out_dir / \u0027run_output.json\u0027).write_text(json.dumps({\n    \u0027title\u0027: f\u0027打包完成 ({len(packed)} 文件)\u0027,\n    \u0027outputKind\u0027: \u0027markdown\u0027,\n    \u0027textPreview\u0027: md,\n    \u0027fileRelativePath\u0027: rel_zip,\n    \u0027outputs\u0027: [\n        {\u0027outputId\u0027: \u0027pack_md\u0027, \u0027label\u0027: \u0027打包报告\u0027, \u0027outputKind\u0027: \u0027markdown\u0027, \u0027textPreview\u0027: md},\n        {\u0027outputId\u0027: \u0027pack_zip\u0027, \u0027label\u0027: zip_path.name, \u0027outputKind\u0027: \u0027file\u0027, \u0027fileRelativePath\u0027: rel_zip},\n    ],\n    \u0027blackboardWrites\u0027: {\n        \u0027lastModZipPath\u0027: str(zip_path),\n        \u0027lastModZipFiles\u0027: str(len(packed)),\n    }\n}, ensure_ascii=False, indent=2), encoding=\u0027utf-8\u0027)\nemit(100, \u0027done\u0027, f\u0027打包完成: {zip_path.name} ({len(packed)} 文件)\u0027)\nprint(f\u0027Packed {len(packed)} files -\u003e {zip_path}\u0027)\n"
+                      },
+                      {
+                          "refKey":  "human_gate_qa",
+                          "prototypeId":  "core.human_gate",
+                          "title":  "GUI 实机与源目录零修改验收",
+                          "x":  830,
+                          "y":  640
+                      },
+                      {
+                          "refKey":  "chk_delivery",
+                          "prototypeId":  "core.checklist",
+                          "title":  "模组交付 8 项硬性核查清单",
+                          "x":  1280,
+                          "y":  620,
+                          "width":  400,
+                          "height":  340,
+                          "checklist":  [
+                                            {
+                                                "id":  "chk_1",
+                                                "text":  "profiles 参数全部使用 chips/select/boolean/range 与中文 option_labels",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "chk_2",
+                                                "text":  "Python 脚本通过 VIBEDREAM_MOD_DIR/scripts 导入同级模块",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "chk_3",
+                                                "text":  "CLI 输出与 JSON 读取统一使用 utf-8-sig 兼容 BOM",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "chk_4",
+                                                "text":  "模块槽位 ID 对齐 ir_{i}_{key}，写 Tag 时 refreshSlots=false",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "chk_5",
+                                                "text":  "内置 glossary/*.json 译名词典，原键零篡改",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "chk_6",
+                                                "text":  "至少使用 1 组真实外部样本只读压测并确认 0 文件改动",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "chk_7",
+                                                "text":  "画布执行 16:9 自动重排验证 0 重叠、嵌套边 0 掉回大头",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "chk_8",
+                                                "text":  "通过 FastVerify.bat + BuildRelease.bat 并同步 dist/mods",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            }
+                                        ]
+                      },
+                      {
+                          "refKey":  "portal_ref",
+                          "prototypeId":  "core.canvas_portal",
+                          "title":  "钻入 · 宿主协议与 CLI 联调速查",
+                          "x":  1720,
+                          "y":  660,
+                          "targetCanvasId":  "protocol_ref"
+                      }
+                  ],
+    "seedEdges":  [
+                      {
+                          "sourceRefKey":  "src_mod_dir",
+                          "targetRefKey":  "exec_lint",
+                          "label":  "待检模组"
+                      },
+                      {
+                          "sourceRefKey":  "exec_lint",
+                          "targetRefKey":  "gate_lint",
+                          "label":  "自检结果"
+                      },
+                      {
+                          "sourceRefKey":  "gate_lint",
+                          "targetRefKey":  "exec_pack",
+                          "branchKind":  "trueBranch",
+                          "semanticKind":  "stateTransition",
+                          "label":  "True"
+                      },
+                      {
+                          "sourceRefKey":  "src_mod_dir",
+                          "targetRefKey":  "exec_pack",
+                          "label":  "模组源码"
+                      },
+                      {
+                          "sourceRefKey":  "exec_pack",
+                          "targetRefKey":  "human_gate_qa",
+                          "label":  ".zip 产物"
+                      }
+                  ],
+    "subCanvases":  [
+                        {
+                            "canvasKey":  "protocol_ref",
+                            "title":  "宿主协议与 CLI 联调速查",
+                            "seedNodes":  [
+                                              {
+                                                  "refKey":  "ref_run_output",
+                                                  "prototypeId":  "core.text",
+                                                  "title":  "run_output.json 全协议字段表",
+                                                  "x":  60,
+                                                  "y":  80,
+                                                  "width":  480,
+                                                  "height":  380,
+                                                  "textContent":  "## `run_output.json` 通用宿主协议\n\n| 字段 | 作用 |\n| --- | --- |\n| `title` | 小尾巴标题 |\n| `outputKind` | `markdown` / `image` / `video` / `audio` / `file` / `compare-slider` / `contact-sheet` |\n| `textPreview` | Markdown 或摘要文本 |\n| `fileRelativePath` | 相对工作区产物路径 |\n| `outputs[]` | 多页签产物数组（每个页签可独立连线） |\n| `blackboardWrites{}` | 自动合并写入画布黑板驱动行为门禁 |\n| `graphPatchPath` | 工作区内 JSON 补丁，自动幂等物化/更新画布节点 |"
+                                              },
+                                              {
+                                                  "refKey":  "ref_env",
+                                                  "prototypeId":  "core.text",
+                                                  "title":  "执行节点注入环境变量",
+                                                  "x":  590,
+                                                  "y":  80,
+                                                  "width":  440,
+                                                  "height":  380,
+                                                  "textContent":  "## 宿主注入环境变量\n\n- `VIBEDREAM_INPUT_JSON`：上游输入/参数/黑板载荷\n- `VIBEDREAM_OUTPUT_DIR`：当前节点产物输出目录\n- `VIBEDREAM_WORKSPACE_ROOT`：工作区根目录\n- `VIBEDREAM_NODE_ID`：当前执行节点 ID\n- `VIBEDREAM_MOD_DIR`：模组根目录（**导入 `_common.py` 必用**）\n\n\u003e [!WARNING]\n\u003e 宿主会拒绝 `mod.toml` 覆写 `PATH` / `PYTHONPATH` / `PYTHONHOME` / `VIBEDREAM_PYTHON_EXE` / `DOTNET_STARTUP_HOOKS`。"
+                                              },
+                                              {
+                                                  "refKey":  "ref_cli",
+                                                  "prototypeId":  "core.text",
+                                                  "title":  "CLI 联调与压测常用命令",
+                                                  "x":  1080,
+                                                  "y":  80,
+                                                  "width":  480,
+                                                  "height":  380,
+                                                  "textContent":  "## VibeDream CLI 速查\n\n```powershell\n# 查看全部模组与模板\nvibedream mod list\nvibedream template list\n\n# 创建测试工作区并只读挂载样本\nvibedream ws create --dir \u003cws\u003e --title Demo --template \u003ctpl\u003e\nvibedream ws add-readonly-root --ws \u003cws\u003e --root \u003csampleDir\u003e\n\n# 执行节点 / 行为门禁 / 16:9 重排\nvibedream run node --ws \u003cws\u003e --node \u003ctitle\u003e\nvibedream run bt --ws \u003cws\u003e --start \u003cgateTitle\u003e\nvibedream layout auto --ws \u003cws\u003e --direction LR --respect-groups\n\n# 一键安装打包好的模组 zip\nvibedream mod install-zip \u003cmod.zip\u003e\n```"
+                                              }
+                                          ],
+                            "seedEdges":  [
+
+                                          ]
+                        }
+                    ],
+    "ownerModId":  "core",
+    "ownerModName":  "内置基础与技术栈",
+    "tags":  [
+                 "模组开发"
+             ]
+}

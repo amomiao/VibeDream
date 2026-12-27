@@ -39,9 +39,27 @@ export function resolveLocalAssetUrl(relativePath?: string, maxWidth?: number): 
 
 type EventListenerFn = (payload: unknown) => void;
 
+const DEFAULT_IPC_TIMEOUT_MS = 30_000;
+const NO_TIMEOUT_METHODS = new Set<string>([
+  'exec.runNode',
+  'exec.runDag',
+  'ws.open',
+  'ws.exportZip',
+  'ws.importZip',
+  'ws.pickFolder',
+  'ws.pickFile',
+  'file.pickAndBindNode',
+  'mod.installZip',
+  'settings.switchDataRoot',
+]);
+
 const pendingMap = new Map<
   string,
-  { resolve: (v: unknown) => void; reject: (err: Error) => void }
+  {
+    resolve: (v: unknown) => void;
+    reject: (err: Error) => void;
+    timer?: ReturnType<typeof setTimeout>;
+  }
 >();
 const eventListeners = new Map<string, Set<EventListenerFn>>();
 let initialized = false;
@@ -54,7 +72,12 @@ function ensureWebViewListener() {
   initialized = true;
 
   wv.addEventListener('message', (e) => {
-    const raw = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+    let raw: unknown;
+    try {
+      raw = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+    } catch {
+      return;
+    }
     if (!raw || typeof raw !== 'object') return;
     const msg = raw as Record<string, unknown>;
 
@@ -69,6 +92,7 @@ function ensureWebViewListener() {
     if (typeof msg.id === 'string') {
       const pending = pendingMap.get(msg.id);
       if (!pending) return;
+      if (pending.timer) clearTimeout(pending.timer);
       pendingMap.delete(msg.id);
       if (msg.ok) {
         pending.resolve(msg.result);
@@ -95,6 +119,7 @@ export function subscribeHostEvent(eventName: string, listener: EventListenerFn)
 export async function invokeHost<T = unknown>(
   method: string,
   params: Record<string, unknown> = {},
+  options?: { timeoutMs?: number },
 ): Promise<T> {
   const wv = getWebView();
   if (!wv) {
@@ -103,13 +128,40 @@ export async function invokeHost<T = unknown>(
 
   ensureWebViewListener();
   const id = `rpc_${Date.now().toString(36)}_${seq++}`;
+  const effectiveTimeout =
+    options?.timeoutMs !== undefined
+      ? options.timeoutMs
+      : NO_TIMEOUT_METHODS.has(method)
+        ? 0
+        : DEFAULT_IPC_TIMEOUT_MS;
+
   return new Promise<T>((resolve, reject) => {
+    const timer =
+      effectiveTimeout > 0
+        ? setTimeout(() => {
+            if (!pendingMap.has(id)) return;
+            pendingMap.delete(id);
+            reject(new Error(`IPC 调用超时 (${method}, ${effectiveTimeout}ms)`));
+          }, effectiveTimeout)
+        : undefined;
+
     pendingMap.set(id, {
       resolve: (v) => resolve(v as T),
       reject,
+      timer,
     });
     wv.postMessage({ id, method, params });
   });
+}
+
+/** 仅供单元测试重置 IPC 桥内部状态 */
+export function __resetIpcBridgeForTest() {
+  for (const entry of pendingMap.values()) {
+    if (entry.timer) clearTimeout(entry.timer);
+  }
+  pendingMap.clear();
+  eventListeners.clear();
+  initialized = false;
 }
 
 // =========================================================================

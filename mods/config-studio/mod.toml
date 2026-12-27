@@ -1,0 +1,169 @@
+[mod]
+id = "config-studio"
+name = "ConfigIR 配置工坊（正推 / 反推可视化配置类）"
+version = "1.0.0"
+author = "VibeDream"
+description = "基于原生 ConfigIR 引擎将 ConfigTool 核心能力引入画布：支持反推流（存量配置扫描 → Giant IR 多实例聚合 → 冲突门禁 → .irt 模板提炼 → 自动物化可视化配置类模块节点）与正推流（可视化配置类 → value-rules 校验守卫 → 显式默认值实例化 → 候选重解析安全回写 .toml/.json/.ini/.ir）。"
+tags = ["configir", "config-tool", "schema", "toml", "json", "template", "reverse", "forward"]
+
+[[settings]]
+key = "cli_exe_path"
+label = "VibeDream CLI 路径 (可选覆盖)"
+type = "file"
+default = ""
+env_var = "VIBEDREAM_CLI_EXE"
+placeholder = "留空则自动探测宿主同级或 dist/VibeDreamCli/vibedream.exe"
+description = "用于调用原生 ConfigIR 子命令的 vibedream.exe 可执行文件路径；通常无需手动填写。"
+
+[[settings]]
+key = "default_config_root"
+label = "默认源配置目录 (只读参考)"
+type = "dir"
+default = ""
+env_var = "VIBEDREAM_CONFIG_ROOT"
+placeholder = "可选：例如 H:\\UnityProject\\Momocraft\\Assets\\Common~\\TextAsset\\defs"
+description = "当上游未连入目录节点时，反推扫描与聚合节点默认使用的只读源配置目录。"
+
+[[nodes]]
+id = "config-studio.scan_index"
+display_name = "反推 ① 配置目录扫描索引"
+description = "递归扫描受控只读配置目录，按复合后缀推导 Schema 分组，逐一验证 ConfigIR 可解析性与可展开对象数组。"
+category = "一、反推流（存量 → 配置类）"
+extends = "ExecutionContainer"
+flow_mode = "PipelineDag"
+accent_color = "#38BDF8"
+allow_tail_attachment = true
+script_kind = "Python"
+script_file = "scripts/run_scan_index.py"
+default_profile_id = "scan_default"
+timeout_ms = 60000
+
+[[nodes]]
+id = "config-studio.aggregate"
+display_name = "反推 ② 多实例聚合 (Giant IR)"
+description = "复用 IRWorkflowHelper.Aggregate 输出 Giant IR 与字段观察统计；支持自动展开 [[items]]/[[nodes]] 集合元素并写入黑板 hasTypeConflict 供下游行为门禁路由。"
+category = "一、反推流（存量 → 配置类）"
+extends = "ExecutionContainer"
+flow_mode = "PipelineDag"
+accent_color = "#0EA5E9"
+allow_tail_attachment = true
+script_kind = "Python"
+script_file = "scripts/run_aggregate.py"
+default_profile_id = "aggregate_default"
+timeout_ms = 90000
+
+[[nodes]]
+id = "config-studio.extract_template"
+display_name = "反推 ③ 提炼模板与物化配置类"
+description = "复用 IRWorkflowHelper.CreateTemplate / RefreshTemplate 产出 .irt 与观察快照 Example.ir，并通过 graphPatchPath 幂等物化出画布 ModuleContainer 配置类（含嵌套子对象与 TypeAssociation 连线）。"
+category = "一、反推流（存量 → 配置类）"
+extends = "ExecutionContainer"
+flow_mode = "PipelineDag"
+accent_color = "#8B5CF6"
+allow_tail_attachment = true
+script_kind = "Python"
+script_file = "scripts/run_extract_template.py"
+default_profile_id = "template_default"
+timeout_ms = 90000
+
+[[nodes]]
+id = "config-studio.sample_class"
+display_name = "示例配置类模块 (正推模板)"
+description = "预置字符串、数值、开关与取色微件字段的可视化配置类模板节点，双击可打开 ConfigIR 编辑器增删成员与调整默认值。"
+category = "二、正推流（配置类 → 安全输出）"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#10B981"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "id"
+name = "id"
+direction = "both"
+data_type = "String"
+default_value = "sample_001"
+
+[[nodes.slots]]
+id = "display_name"
+name = "display_name"
+direction = "both"
+data_type = "String"
+default_value = "示例条目"
+
+[[nodes.slots]]
+id = "max_hp"
+name = "max_hp"
+direction = "both"
+data_type = "Number"
+default_value = "240"
+
+[[nodes.slots]]
+id = "enabled"
+name = "enabled"
+direction = "both"
+data_type = "Boolean"
+default_value = "true"
+
+[[nodes.slots]]
+id = "accent_color"
+name = "accent_color"
+direction = "both"
+data_type = "String"
+default_value = "#38BDF8"
+widget = "color"
+
+[[nodes]]
+id = "config-studio.rule_guard"
+display_name = "正推 ① 取值规则校验守卫"
+description = "复用 IRValueSetHelper 对上游配置类 .ir 的 value-rules 约束执行校验，写入黑板 rulesValid 驱动下游条件分支。"
+category = "二、正推流（配置类 → 安全输出）"
+extends = "ExecutionContainer"
+flow_mode = "PipelineDag"
+accent_color = "#F59E0B"
+allow_tail_attachment = true
+script_kind = "Python"
+script_file = "scripts/run_rule_guard.py"
+default_profile_id = "rule_guard_default"
+timeout_ms = 60000
+
+[[nodes]]
+id = "config-studio.instantiate"
+display_name = "正推 ② 配置类实例化"
+description = "复用 IRWorkflowHelper.CreateInstance 从 .irt/.ir 生成新实例，严格省略未设默认值的标量字段（绝不填充魔法空值），可选同步物化实例模块节点。"
+category = "二、正推流（配置类 → 安全输出）"
+extends = "ExecutionContainer"
+flow_mode = "PipelineDag"
+accent_color = "#10B981"
+allow_tail_attachment = true
+script_kind = "Python"
+script_file = "scripts/run_instantiate.py"
+default_profile_id = "instantiate_default"
+timeout_ms = 60000
+
+[[nodes]]
+id = "config-studio.write_back"
+display_name = "正推 ③ 候选重解析安全回写"
+description = "复用 IRWriteHelper.TrySerialize 执行候选生成 → 重新解析 → 语义等价校验，安全导出 .toml/.json/.ini/.ir/.irt 至工作区 .runtime/out/。"
+category = "二、正推流（配置类 → 安全输出）"
+extends = "ExecutionContainer"
+flow_mode = "PipelineDag"
+accent_color = "#059669"
+allow_tail_attachment = true
+script_kind = "Python"
+script_file = "scripts/run_write_back.py"
+default_profile_id = "write_back_default"
+timeout_ms = 60000
+
+[[nodes]]
+id = "config-studio.i18n_sync"
+display_name = "辅助 · 字段中文译名同步与导出"
+description = "基于内置词典与词根拼装批量为画布模块注入 vibe.label/vibe.desc 中文译名与说明（不改底层原键），或导出/回灌 config_i18n_catalog.json 供人/AI 批量精译。"
+category = "三、便利翻译与模板对照"
+extends = "ExecutionContainer"
+flow_mode = "PipelineDag"
+accent_color = "#A855F7"
+allow_tail_attachment = true
+script_kind = "Python"
+script_file = "scripts/run_i18n_sync.py"
+default_profile_id = "i18n_sync_default"
+timeout_ms = 60000

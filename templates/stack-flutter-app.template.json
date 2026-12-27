@@ -1,0 +1,103 @@
+{
+  "templateId": "stack-flutter-app",
+  "name": "技术栈 · Flutter 跨端与 Android 应用",
+  "description": "提炼自全局技能库 Flutter（7 篇专项避坑）：ScopedStorage 无损升级、多 ABI 分包与非 ASCII 路径治理、多档案隔离、高频流背压与自定义画布手势防冲突。",
+  "category": "技术栈模板",
+  "ownerModId": "core",
+  "ownerModName": "内置基础与技术栈",
+  "tags": ["技术栈"],
+  "requiredMods": ["core"],
+  "seedNodes": [
+    {
+      "refKey": "grp_build",
+      "prototypeId": "core.group",
+      "title": "阶段 1 · Android 工程与存储安全",
+      "x": 40,
+      "y": 40,
+      "width": 390,
+      "height": 420,
+      "group": { "fillColor": "#06b6d4", "stageTag": "构建与存储", "collapsed": false }
+    },
+    {
+      "refKey": "f_upgrade",
+      "prototypeId": "core.text",
+      "title": "无损升级与 ScopedStorage",
+      "x": 65,
+      "y": 110,
+      "width": 340,
+      "height": 145,
+      "textContent": "### 设备端防丢数据\n- 严防 `versionCode` 降级触发 `adb uninstall` 静默清空用户数据\n- 外部媒体与导入导出统一遵循 Android ScopedStorage / SAF\n- 升级安装前核对签名与版本号单调递增"
+    },
+    {
+      "refKey": "f_abi",
+      "prototypeId": "core.text",
+      "title": "多工程隔离与多 ABI 分包",
+      "x": 65,
+      "y": 275,
+      "width": 340,
+      "height": 160,
+      "textContent": "### 构建防坑\n- 多 Flutter 工程并存时严格限定工作目录，杜绝交叉误删\n- 避免将工程放在含中文的非 ASCII 路径（规避 Gradle/Kotlin 增量缓存错乱）\n- 按目标设备拆分 `arm64-v8a` / `armeabi-v7a` ABI 包并核对原生库对齐"
+    },
+    {
+      "refKey": "grp_perf",
+      "prototypeId": "core.group",
+      "title": "阶段 2 · 状态隔离、背压与绘图性能",
+      "x": 460,
+      "y": 40,
+      "width": 390,
+      "height": 420,
+      "group": { "fillColor": "#f59e0b", "stageTag": "性能与交互", "collapsed": false }
+    },
+    {
+      "refKey": "f_stream",
+      "prototypeId": "core.text",
+      "title": "高频流与日志背压控制",
+      "x": 485,
+      "y": 110,
+      "width": 340,
+      "height": 150,
+      "textContent": "### 防 OOM 与掉帧\n- 终端日志/传感器/播放进度流使用**环形定长缓冲** + 批量节流刷新，严禁无上限 `List.add` 或高频 `setState`\n- 极端长行与非法 UTF-8 字节边界做安全截断保护\n- 自动滚动跟随遇到用户手动拖拽时立即让出控制权"
+    },
+    {
+      "refKey": "f_canvas",
+      "prototypeId": "core.text",
+      "title": "多档案、画布手势与图表防越界",
+      "x": 485,
+      "y": 280,
+      "width": 340,
+      "height": 155,
+      "textContent": "### 专项避坑\n- **多档案隔离**：所有存储键带 `profileId` 前缀，Demo 数据与真实数据物理隔离，跨键写入支持事务回滚\n- **自定义画布**：区分单指绘制与双指平移缩放；`RepaintBoundary` 隔离浮层与历史笔画层\n- **`fl_chart`**：开启裁剪防平滑曲线过冲越界，透传外层手势"
+    },
+    {
+      "refKey": "grp_check",
+      "prototypeId": "core.group",
+      "title": "阶段 3 · 真机验收门禁",
+      "x": 880,
+      "y": 40,
+      "width": 360,
+      "height": 420,
+      "group": { "fillColor": "#10b981", "stageTag": "交付门禁", "collapsed": false }
+    },
+    {
+      "refKey": "f_check",
+      "prototypeId": "core.checklist",
+      "title": "Flutter 发布核查清单",
+      "x": 905,
+      "y": 110,
+      "width": 310,
+      "height": 290,
+      "checklist": [
+        { "id": "fl_1", "text": "versionCode 递增且覆盖安装不丢历史数据", "status": "todo", "note": "" },
+        { "id": "fl_2", "text": "工程路径纯 ASCII 且多 ABI 分包验证通过", "status": "todo", "note": "" },
+        { "id": "fl_3", "text": "多档案切换无数据串档与半成品状态", "status": "todo", "note": "" },
+        { "id": "fl_4", "text": "高频日志/实时流压测内存稳定无掉帧", "status": "todo", "note": "" },
+        { "id": "fl_5", "text": "画布手势与 fl_chart 边界裁剪真机验证", "status": "todo", "note": "" }
+      ]
+    }
+  ],
+  "seedEdges": [
+    { "sourceRefKey": "f_upgrade", "targetRefKey": "f_stream", "semanticKind": "normal", "branchKind": "default", "label": "运行态" },
+    { "sourceRefKey": "f_abi", "targetRefKey": "f_canvas", "semanticKind": "normal", "branchKind": "default", "label": "模块装配" },
+    { "sourceRefKey": "f_canvas", "targetRefKey": "f_check", "semanticKind": "normal", "branchKind": "default", "label": "真机核验" }
+  ]
+}

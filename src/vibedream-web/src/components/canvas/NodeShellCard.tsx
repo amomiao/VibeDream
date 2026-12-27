@@ -1,25 +1,39 @@
-import type { CanvasNodeIR, NodeSlotIR } from '@/bridge/contractTypes';
+import type { CanvasNodeIR, EdgeSemanticKind, NodeSlotIR } from '@/bridge/contractTypes';
 import { invokeHost, resolveLocalAssetUrl } from '@/bridge/ipcBridge';
 import { TailAttachmentCard } from '@/components/canvas/TailAttachmentCard';
 import { BehaviorNodeBody } from '@/components/canvas/bodies/BehaviorNodeBody';
+import {
+  CanvasPortalNodeBody,
+  ChecklistNodeBody,
+  FolderNodeBody,
+  HumanGateNodeBody,
+} from '@/components/canvas/bodies/CoreUtilityNodeBodies';
 import { MediaFileNodeBody } from '@/components/canvas/bodies/MediaFileNodeBody';
 import { ModuleNodeBody } from '@/components/canvas/bodies/ModuleNodeBody';
+import { MarkdownRenderer } from '@/components/common/MarkdownRenderer';
 import {
   resolveDefaultProfileIdForNode,
   resolveExecutionProfilesForNode,
 } from '@/lib/executionPresets';
+import { HighlightText } from '@/lib/textHighlight';
 import { useGraphCanvasStore } from '@/stores/useGraphCanvasStore';
 import { useWorkspaceUiStore } from '@/stores/useWorkspaceUiStore';
 import {
   Blocks,
   Bot,
+  ExternalLink,
+  Eye,
   FileCode2,
   FileText,
+  FolderOpen,
+  Frame,
   Image as ImageIcon,
+  ListChecks,
   Music,
   Pencil,
   Plus,
   RefreshCw,
+  ShieldCheck,
   Square,
   Terminal,
   Type,
@@ -33,6 +47,8 @@ interface NodeShellCardProps {
   selected: boolean;
   hovered: boolean;
   pulsing: boolean;
+  findQuery?: string;
+  findMatchState?: 'none' | 'match' | 'active';
   zoom: number;
   onStartDrag: (e: React.PointerEvent, node: CanvasNodeIR) => void;
   onStartConnect: (
@@ -41,7 +57,7 @@ interface NodeShellCardProps {
     opts?: {
       sourceSlotId?: string;
       branch?: 'default' | 'trueBranch' | 'falseBranch';
-      semantic?: 'normal' | 'typeAssociation' | 'stateTransition';
+      semantic?: EdgeSemanticKind;
     },
   ) => void;
   onCompleteConnect: (targetNodeId: string, targetSlotId?: string) => void;
@@ -62,6 +78,8 @@ export function NodeShellCard({
   selected,
   hovered,
   pulsing,
+  findQuery = '',
+  findMatchState = 'none',
   zoom,
   onStartDrag,
   onStartConnect,
@@ -82,14 +100,17 @@ export function NodeShellCard({
   const setExecConfigNodeId = useWorkspaceUiStore((s) => s.setExecConfigNodeId);
   const setExecLogNodeId = useWorkspaceUiStore((s) => s.setExecLogNodeId);
   const setModuleIrNodeId = useWorkspaceUiStore((s) => s.setModuleIrNodeId);
+  const readOnlyMode = useWorkspaceUiStore((s) => s.readOnlyMode);
   const pushToast = useWorkspaceUiStore((s) => s.pushToast);
+  const allGraphNodes = useGraphCanvasStore((s) => s.graph?.nodes ?? []);
 
   const [renaming, setRenaming] = useState(false);
   const [titleDraft, setTitleDraft] = useState(node.title);
   // 文字节点交互：单击任意位置即可自由拖拽，双击才进入画布内联编辑
   const [editingText, setEditingText] = useState(false);
+  const [showRawText, setShowRawText] = useState(false);
 
-  const showStateB = hovered || selected;
+  const showStateB = !readOnlyMode && (hovered || selected);
   const isConditionBranchBehavior =
     node.primitiveKind === 'behaviorContainer' &&
     (node.behavior?.controlKind ?? 'condition') === 'condition';
@@ -157,11 +178,16 @@ export function NodeShellCard({
       if (node.fileSubKind === 'image') return ImageIcon;
       if (node.fileSubKind === 'video') return Video;
       if (node.fileSubKind === 'audio') return Music;
+      if (node.fileSubKind === 'folder') return FolderOpen;
       return FileText;
     }
     if (node.primitiveKind === 'executionContainer') return Terminal;
     if (node.primitiveKind === 'moduleContainer') return Blocks;
     if (node.primitiveKind === 'behaviorContainer') return Bot;
+    if (node.primitiveKind === 'humanGateContainer') return ShieldCheck;
+    if (node.primitiveKind === 'groupContainer') return Frame;
+    if (node.primitiveKind === 'checklistContainer') return ListChecks;
+    if (node.primitiveKind === 'canvasPortalContainer') return ExternalLink;
     return Type;
   })();
 
@@ -171,6 +197,7 @@ export function NodeShellCard({
   const isPureTextNode = node.primitiveKind === 'textContainer';
   const isTextLike = isPureTextNode || isFileTextNode;
   const isModule = node.primitiveKind === 'moduleContainer';
+  const isGroup = node.primitiveKind === 'groupContainer';
 
   const handleRefreshFileContent = async () => {
     try {
@@ -181,6 +208,14 @@ export function NodeShellCard({
       }
     } catch (err) {
       pushToast(err instanceof Error ? err.message : '刷新文件内容失败', 'error');
+    }
+  };
+
+  const handleOpenExternal = async () => {
+    try {
+      await invokeHost('file.openExternal', { nodeId: node.nodeId });
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : '外部程序打开失败', 'error');
     }
   };
 
@@ -211,7 +246,167 @@ export function NodeShellCard({
       ? resolveLocalAssetUrl(tailFilePath, 640)
       : '';
 
-  const zClass = hovered ? 'z-[40]' : selected ? 'z-[30]' : 'z-[10]';
+  const findRingClass =
+    findMatchState === 'active'
+      ? 'vd-node-find-active'
+      : findMatchState === 'match'
+        ? 'vd-node-find-match'
+        : '';
+
+  const zClass = isGroup
+    ? selected
+      ? 'z-[6]'
+      : 'z-[4]'
+    : hovered
+      ? 'z-[40]'
+      : selected
+        ? 'z-[30]'
+        : 'z-[10]';
+
+  if (isGroup) {
+    const collapsed = Boolean(node.group?.collapsed);
+    const fillColor = node.group?.fillColor || 'rgba(56, 189, 248, 0.08)';
+    const groupMembers = allGraphNodes.filter((other) => {
+      if (other.nodeId === node.nodeId || other.primitiveKind === 'groupContainer') return false;
+      const cx = other.x + other.width / 2;
+      const cy = other.y + other.height / 2;
+      return (
+        cx >= node.x && cx <= node.x + node.width && cy >= node.y && cy <= node.y + node.height
+      );
+    });
+    return (
+      <div
+        data-node-id={node.nodeId}
+        style={{
+          left: node.x,
+          top: node.y,
+          width: node.width,
+          height: collapsed ? (groupMembers.length > 0 ? 86 : 44) : node.height,
+          backgroundColor: fillColor,
+          borderColor:
+            node.borderColor || (selected ? 'var(--vd-accent)' : 'rgba(148,163,184,0.45)'),
+        }}
+        onMouseEnter={() => setHoveredNode(node.nodeId)}
+        onMouseLeave={() => setHoveredNode(null)}
+        onPointerDown={(e) => onStartDrag(e, node)}
+        onContextMenu={(e) => onContextMenu(e, node)}
+        className={`absolute rounded-xl border-2 border-dashed flex flex-col select-none transition-colors ${zClass} ${pulsing ? 'vd-pulse-jump' : ''} ${findRingClass}`}
+      >
+        <div className="h-9 px-3 flex items-center justify-between gap-2 border-b border-line-subtle/50 bg-surface-panel/75 rounded-t-[10px]">
+          <div className="flex items-center gap-2 min-w-0">
+            <Frame className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            {node.group?.stageTag && (
+              <span className="px-1.5 py-0.5 rounded bg-sky-600/25 text-sky-300 text-[10px] font-semibold shrink-0">
+                {node.group.stageTag}
+              </span>
+            )}
+            {renaming && !readOnlyMode ? (
+              <input
+                value={titleDraft}
+                autoFocus
+                onPointerDown={(e) => e.stopPropagation()}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onBlur={commitRename}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') commitRename();
+                  if (e.key === 'Escape') {
+                    setTitleDraft(node.title);
+                    setRenaming(false);
+                  }
+                }}
+                className="bg-surface-elevated border border-brand rounded px-1.5 py-0.5 text-xs text-ink-primary outline-none w-48"
+              />
+            ) : (
+              <span
+                onDoubleClick={(e) => {
+                  if (readOnlyMode) return;
+                  e.stopPropagation();
+                  setTitleDraft(node.title);
+                  setRenaming(true);
+                }}
+                className="text-xs font-bold text-ink-primary truncate"
+              >
+                <HighlightText
+                  text={node.title}
+                  query={findQuery}
+                  activeNode={findMatchState === 'active'}
+                />
+              </span>
+            )}
+            {collapsed && (
+              <span className="px-1.5 py-0.5 rounded bg-surface-elevated border border-line-subtle text-[10px] text-ink-muted shrink-0">
+                {groupMembers.length} 个成员
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            {!readOnlyMode && (
+              <button
+                type="button"
+                title="重命名分组"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setTitleDraft(node.title);
+                  setRenaming(true);
+                }}
+                className="p-1 rounded text-ink-muted hover:text-ink-primary"
+              >
+                <Pencil className="w-3 h-3" />
+              </button>
+            )}
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                updateNode(
+                  node.nodeId,
+                  {
+                    group: {
+                      fillColor,
+                      stageTag: node.group?.stageTag ?? '',
+                      collapsed: !collapsed,
+                    },
+                  },
+                  true,
+                );
+              }}
+              className="px-1.5 py-0.5 rounded bg-surface-elevated border border-line-subtle text-[10px] text-ink-secondary hover:text-ink-primary"
+            >
+              {collapsed ? '展开' : '折叠'}
+            </button>
+          </div>
+        </div>
+
+        {collapsed && groupMembers.length > 0 && (
+          <div className="px-3 py-2 flex items-center gap-1.5 overflow-hidden text-[10.5px] text-ink-secondary">
+            {groupMembers.slice(0, 4).map((m) => (
+              <span
+                key={m.nodeId}
+                className="px-2 py-0.5 rounded-md bg-surface-elevated/90 border border-line-subtle truncate max-w-[140px]"
+              >
+                {m.title}
+              </span>
+            ))}
+            {groupMembers.length > 4 && (
+              <span className="text-ink-muted shrink-0">+{groupMembers.length - 4}</span>
+            )}
+          </div>
+        )}
+
+        {!collapsed && showStateB && (
+          <div
+            title="拖拽调整分组框大小"
+            onPointerDown={handleResizeDown}
+            className="absolute right-0.5 bottom-0.5 z-30 w-5 h-5 cursor-nwse-resize flex items-end justify-end p-1"
+          >
+            <span className="w-2.5 h-2.5 border-r-2 border-b-2 border-sky-400 rounded-br-[2px]" />
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -229,10 +424,10 @@ export function NodeShellCard({
       onContextMenu={(e) => onContextMenu(e, node)}
       className={
         isModule
-          ? `absolute flex flex-col ${zClass} ${pulsing ? 'vd-pulse-jump' : ''}`
+          ? `absolute flex flex-col ${zClass} ${pulsing ? 'vd-pulse-jump' : ''} ${findRingClass}`
           : `vd-node-shell bg-surface-panel flex flex-col ${
               selected ? 'state-c' : hovered ? 'state-b' : ''
-            } ${zClass} ${pulsing ? 'vd-pulse-jump' : ''}`
+            } ${zClass} ${pulsing ? 'vd-pulse-jump' : ''} ${findRingClass}`
       }
     >
       {/* Top Floating Label (Updream _typeLabel: top -26px, 13.5px semibold, no bg pill) */}
@@ -255,7 +450,13 @@ export function NodeShellCard({
             className="bg-surface-elevated border border-brand rounded px-1.5 py-0.5 text-xs text-ink-primary outline-none w-44"
           />
         ) : (
-          <span className="text-[13px] font-semibold text-ink-primary truncate">{node.title}</span>
+          <span className="text-[13px] font-semibold text-ink-primary truncate">
+            <HighlightText
+              text={node.title}
+              query={findQuery}
+              activeNode={findMatchState === 'active'}
+            />
+          </span>
         )}
 
         {showStateB && !renaming && (
@@ -275,8 +476,8 @@ export function NodeShellCard({
         )}
       </div>
 
-      {/* State B: Replace / Refresh Local File Corner Icons (for FileContainer) */}
-      {showStateB && node.primitiveKind === 'fileContainer' && (
+      {/* State B: Replace / Refresh Local File Corner Icons (for FileContainer non-folder) */}
+      {showStateB && node.primitiveKind === 'fileContainer' && node.fileSubKind !== 'folder' && (
         <div className="absolute top-2 left-2 z-30 flex items-center gap-1">
           <button
             type="button"
@@ -349,24 +550,80 @@ export function NodeShellCard({
         }
       >
         {isTextLike ? (
-          /* 文件/文本节点：文件型文本节点只读（支持左上角手动刷新），纯文字节点双击编辑 */
+          /* 文件/文本节点：原生 Markdown + Mermaid 渲染，文件型文本只读并支持切片锚点/外部打开 */
           <div
             onDoubleClick={(e) => {
-              if (isFileTextNode) return;
+              if (readOnlyMode || isFileTextNode) return;
               e.stopPropagation();
               setEditingText(true);
             }}
             className="flex-1 min-h-0 flex flex-col p-3.5 relative"
           >
-            {isFileTextNode && (
-              <div className="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-line-subtle text-[10px] text-ink-muted shrink-0">
-                <span className="truncate font-mono">{node.filePath || '本地文本文件'}</span>
-                <span className="px-1.5 py-0.2 rounded bg-surface-elevated border border-line-subtle shrink-0">
-                  只读
-                </span>
+            {isFileTextNode ? (
+              <div className="flex items-center justify-between gap-1.5 pb-1.5 mb-1.5 border-b border-line-subtle text-[10px] text-ink-muted shrink-0">
+                <div className="flex items-center gap-1 min-w-0">
+                  <span
+                    className="truncate font-mono"
+                    title={node.sourceRef || node.filePath || '本地文本文件'}
+                  >
+                    {node.filePath || '本地文本文件'}
+                  </span>
+                  {node.contentSliceAnchor && (
+                    <span className="px-1 py-0.2 rounded bg-sky-500/15 border border-sky-500/40 text-sky-300 font-mono shrink-0">
+                      {node.contentSliceAnchor}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    title={showRawText ? '切换为 Markdown 渲染视图' : '切换为原文视图'}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowRawText((v) => !v);
+                    }}
+                    className="px-1 py-0.5 rounded bg-surface-elevated border border-line-subtle hover:text-ink-primary inline-flex items-center gap-0.5"
+                  >
+                    <Eye className="w-2.5 h-2.5" />
+                    <span>{showRawText ? '渲染' : '原文'}</span>
+                  </button>
+                  {node.filePath && (
+                    <button
+                      type="button"
+                      title="使用默认关联程序 / VS Code 打开"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleOpenExternal();
+                      }}
+                      className="px-1 py-0.5 rounded bg-surface-elevated border border-line-subtle hover:text-brand inline-flex items-center gap-0.5"
+                    >
+                      <ExternalLink className="w-2.5 h-2.5" />
+                      <span>外部</span>
+                    </button>
+                  )}
+                </div>
               </div>
+            ) : (
+              showStateB &&
+              !editingText && (
+                <button
+                  type="button"
+                  title={showRawText ? '切换为 Markdown 渲染' : '查看源码'}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowRawText((v) => !v);
+                  }}
+                  className="absolute top-2 right-2 z-20 px-1.5 py-0.5 rounded bg-surface-elevated/90 border border-line-subtle text-[10px] text-ink-muted hover:text-ink-primary inline-flex items-center gap-0.5"
+                >
+                  <Eye className="w-2.5 h-2.5" />
+                  <span>{showRawText ? '渲染' : '原文'}</span>
+                </button>
+              )
             )}
-            {editingText && !isFileTextNode ? (
+            {editingText && !isFileTextNode && !readOnlyMode ? (
               <textarea
                 value={node.textContent === '双击编辑文本...' ? '' : node.textContent}
                 autoFocus
@@ -392,18 +649,42 @@ export function NodeShellCard({
                 style={{
                   fontSize: `calc(var(--vd-editor-font) + ${(node.fontSize || 13) - 13}px)`,
                 }}
-                className={`flex-1 min-h-0 w-full whitespace-pre-wrap break-words leading-relaxed text-ink-primary ${
-                  isFileTextNode
-                    ? 'overflow-y-auto select-text font-mono text-[11.5px]'
-                    : 'overflow-hidden select-none'
+                className={`flex-1 min-h-0 w-full leading-relaxed text-ink-primary overflow-y-auto ${
+                  showRawText
+                    ? 'whitespace-pre-wrap break-words font-mono text-[11.5px] select-text'
+                    : isFileTextNode
+                      ? 'select-text'
+                      : 'select-none'
                 }`}
               >
-                {node.textContent === '双击编辑文本...' ? '' : node.textContent}
+                {(() => {
+                  const displayText =
+                    node.textContent === '双击编辑文本...' ? '' : node.textContent;
+                  if (!displayText) return null;
+                  if (showRawText) {
+                    return (
+                      <HighlightText
+                        text={displayText}
+                        query={findQuery}
+                        activeNode={findMatchState === 'active'}
+                      />
+                    );
+                  }
+                  return <MarkdownRenderer content={displayText} />;
+                })()}
               </div>
             )}
           </div>
+        ) : node.primitiveKind === 'fileContainer' && node.fileSubKind === 'folder' ? (
+          <FolderNodeBody node={node} />
         ) : node.primitiveKind === 'fileContainer' ? (
           <MediaFileNodeBody node={node} zoom={zoom} onRequestBindFile={onRequestBindFile} />
+        ) : node.primitiveKind === 'humanGateContainer' ? (
+          <HumanGateNodeBody node={node} />
+        ) : node.primitiveKind === 'checklistContainer' ? (
+          <ChecklistNodeBody node={node} />
+        ) : node.primitiveKind === 'canvasPortalContainer' ? (
+          <CanvasPortalNodeBody node={node} />
         ) : isModule ? (
           <ModuleNodeBody
             node={node}

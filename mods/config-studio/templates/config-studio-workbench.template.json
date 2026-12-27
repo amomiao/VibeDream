@@ -1,0 +1,173 @@
+{
+    "templateId":  "config-studio-workbench",
+    "name":  "ConfigIR 配置工坊 · 正推 / 反推双逻辑流",
+    "description":  "将 ConfigTool 核心能力（扫描、Giant IR 多实例聚合、.irt 模板提炼、value-rules 取值校验、显式默认值实例化与候选重解析安全回写）搬上画布，两条流水线最终收敛于可视化的 ModuleContainer 配置类节点。",
+    "category":  "配置工程",
+    "requiredMods":  [
+                         "core",
+                         "config-studio"
+                     ],
+    "seedNodes":  [
+                      {
+                          "refKey":  "grp_reverse",
+                          "prototypeId":  "core.group",
+                          "title":  "一、反推逻辑流（存量配置 → 可视化配置类）",
+                          "x":  40,
+                          "y":  40,
+                          "width":  1760,
+                          "height":  420,
+                          "group":  {
+                                        "fillColor":  "rgba(14, 165, 233, 0.08)",
+                                        "stageTag":  "Reverse",
+                                        "collapsed":  false
+                                    }
+                      },
+                      {
+                          "refKey":  "grp_forward",
+                          "prototypeId":  "core.group",
+                          "title":  "二、正推逻辑流（可视化配置类 → 安全输出配置）",
+                          "x":  40,
+                          "y":  500,
+                          "width":  1760,
+                          "height":  420,
+                          "group":  {
+                                        "fillColor":  "rgba(16, 185, 129, 0.08)",
+                                        "stageTag":  "Forward",
+                                        "collapsed":  false
+                                    }
+                      },
+                      {
+                          "refKey":  "rev_folder",
+                          "prototypeId":  "core.file.folder",
+                          "title":  "源配置目录 (只读)",
+                          "x":  80,
+                          "y":  140
+                      },
+                      {
+                          "refKey":  "rev_scan",
+                          "prototypeId":  "config-studio.scan_index",
+                          "title":  "① 配置目录扫描索引",
+                          "x":  420,
+                          "y":  140
+                      },
+                      {
+                          "refKey":  "rev_agg",
+                          "prototypeId":  "config-studio.aggregate",
+                          "title":  "② 多实例聚合 (Giant IR)",
+                          "x":  770,
+                          "y":  140
+                      },
+                      {
+                          "refKey":  "rev_gate",
+                          "prototypeId":  "core.bt.condition",
+                          "title":  "无类型冲突门禁",
+                          "x":  1120,
+                          "y":  150,
+                          "behaviorOverrides":  {
+                                                    "blackboardKey":  "hasTypeConflict",
+                                                    "compareOp":  "eq",
+                                                    "compareValue":  "false",
+                                                    "intentExpression":  "无类型冲突时才允许提炼 .irt 模板"
+                                                }
+                      },
+                      {
+                          "refKey":  "rev_tpl",
+                          "prototypeId":  "config-studio.extract_template",
+                          "title":  "③ 提炼模板与物化配置类",
+                          "x":  1460,
+                          "y":  140
+                      },
+                      {
+                          "refKey":  "fwd_module",
+                          "prototypeId":  "config-studio.sample_class",
+                          "title":  "示例配置类 (ModuleContainer)",
+                          "x":  80,
+                          "y":  590
+                      },
+                      {
+                          "refKey":  "fwd_guard",
+                          "prototypeId":  "config-studio.rule_guard",
+                          "title":  "① 取值规则校验守卫",
+                          "x":  450,
+                          "y":  600
+                      },
+                      {
+                          "refKey":  "fwd_inst",
+                          "prototypeId":  "config-studio.instantiate",
+                          "title":  "② 配置类实例化",
+                          "x":  810,
+                          "y":  600
+                      },
+                      {
+                          "refKey":  "fwd_write",
+                          "prototypeId":  "config-studio.write_back",
+                          "title":  "③ 候选重解析安全回写",
+                          "x":  1170,
+                          "y":  600
+                      },
+                      {
+                          "refKey":  "fwd_i18n",
+                          "prototypeId":  "config-studio.i18n_sync",
+                          "title":  "翻译同步 · 字段中文化",
+                          "x":  1520,
+                          "y":  540
+                      },
+                      {
+                          "refKey":  "fwd_note",
+                          "prototypeId":  "core.text",
+                          "title":  "三段式混合工作流与翻译说明",
+                          "x":  1520,
+                          "y":  730,
+                          "textContent":  "\u003e [!TIP]\n\u003e **推荐三段式混合工作流**：\n\u003e 1. 聚合默认开启 `i18n_and_meta` 过滤噪音目录、跳过 `_comment` 文档键并将 \u003e24 项动态字典折叠为 `字典 (Map)`。\n\u003e 2. 运行 `configir anchor-diff` 对照官方模板与真实全量实例。\n\u003e 3. **便利翻译**：译名存于 `vibe.label` / `vibe.desc` Tag，底层原键零篡改；可用「翻译同步」节点一键中文化或导出/回灌。"
+                      }
+                  ],
+    "seedEdges":  [
+                      {
+                          "sourceRefKey":  "rev_folder",
+                          "targetRefKey":  "rev_scan",
+                          "label":  "只读目录"
+                      },
+                      {
+                          "sourceRefKey":  "rev_folder",
+                          "targetRefKey":  "rev_agg",
+                          "label":  "源实例"
+                      },
+                      {
+                          "sourceRefKey":  "rev_agg",
+                          "targetRefKey":  "rev_gate",
+                          "label":  "冲突检查"
+                      },
+                      {
+                          "sourceRefKey":  "rev_gate",
+                          "targetRefKey":  "rev_tpl",
+                          "branchKind":  "trueBranch",
+                          "semanticKind":  "stateTransition",
+                          "label":  "True"
+                      },
+                      {
+                          "sourceRefKey":  "rev_agg",
+                          "targetRefKey":  "rev_tpl",
+                          "label":  "Giant IR"
+                      },
+                      {
+                          "sourceRefKey":  "fwd_module",
+                          "targetRefKey":  "fwd_guard",
+                          "label":  ".ir 路径"
+                      },
+                      {
+                          "sourceRefKey":  "fwd_guard",
+                          "targetRefKey":  "fwd_inst",
+                          "label":  "已校验 IR"
+                      },
+                      {
+                          "sourceRefKey":  "fwd_inst",
+                          "targetRefKey":  "fwd_write",
+                          "label":  "实例 IR"
+                      }
+                  ],
+    "ownerModId":  "config-studio",
+    "ownerModName":  "ConfigIR 配置工程工作台",
+    "tags":  [
+                 "配置工程"
+             ]
+}

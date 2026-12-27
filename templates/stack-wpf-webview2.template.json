@@ -1,0 +1,112 @@
+{
+  "templateId": "stack-wpf-webview2",
+  "name": "技术栈 · WPF + WebView2 混合桌面端",
+  "description": "提炼自全局技能库 WPF-WebView2 / CSS / 脚本工程：.NET 8 WPF 原生壳 + WebView2 + React/TS + Tailwind 架构蓝图、UI/UX 偏好基线、TipTap 避坑与构建闭环。",
+  "category": "技术栈模板",
+  "ownerModId": "core",
+  "ownerModName": "内置基础与技术栈",
+  "tags": ["技术栈"],
+  "requiredMods": ["core"],
+  "seedNodes": [
+    {
+      "refKey": "grp_host",
+      "prototypeId": "core.group",
+      "title": "阶段 1 · 宿主容器与原生窗口规范",
+      "x": 40,
+      "y": 40,
+      "width": 390,
+      "height": 420,
+      "group": { "fillColor": "#0ea5e9", "stageTag": "宿主层", "collapsed": false }
+    },
+    {
+      "refKey": "host_arch",
+      "prototypeId": "core.text",
+      "title": "WPF + WebView2 宿主基线",
+      "x": 65,
+      "y": 110,
+      "width": 340,
+      "height": 170,
+      "textContent": "### 核心规范\n- **保留 Windows 原生标题栏**：避免自绘边框破坏贴靠/DPI/最大化动画\n- **物理分离**：数据、配置、缓存与 APP 本体目录严格分离（默认落盘文档目录）\n- **自定义协议安全**：静态资源走虚拟主机/Custom Scheme，大文件 Range 分块流式返回防 OOM\n- **单实例保护**：命名管道绑定当前用户 SID ACL"
+    },
+    {
+      "refKey": "host_ipc",
+      "prototypeId": "core.text",
+      "title": "双向 IPC 与边界校验",
+      "x": 65,
+      "y": 300,
+      "width": 340,
+      "height": 135,
+      "textContent": "### IPC 契约\n- 请求带 `requestId` + 超时回收（默认 30s），消息反序列化强制 `try/catch`\n- 所有文件读取/写入统一经过 `IsPathInsideRoot` 边界校验\n- 外部文件变化通过防抖 Watcher 推送，避开自触发写回死循环"
+    },
+    {
+      "refKey": "grp_ui",
+      "prototypeId": "core.group",
+      "title": "阶段 2 · 前端 UI/UX 与富文本避坑",
+      "x": 460,
+      "y": 40,
+      "width": 390,
+      "height": 420,
+      "group": { "fillColor": "#8b5cf6", "stageTag": "界面层", "collapsed": false }
+    },
+    {
+      "refKey": "ui_tokens",
+      "prototypeId": "core.text",
+      "title": "桌面 UI 偏好基线",
+      "x": 485,
+      "y": 110,
+      "width": 340,
+      "height": 150,
+      "textContent": "### 视觉与交互\n- **四主题齐备**：深色 / 浅色 / 纸色 / 护眼绿，分隔线与文字对比度严格适配\n- **5 域 DPI 缩放**：Ribbon / 图标 / 侧边栏 / 全局 UI / 编辑器字号独立受 CSS 变量驱动\n- **布局排障铁律**：先证明 CSS 命中真实 DOM，再修 Flex/Grid `min-h-0` 尺寸链"
+    },
+    {
+      "refKey": "ui_tiptap",
+      "prototypeId": "core.text",
+      "title": "TipTap / Markdown 8 大高频坑",
+      "x": 485,
+      "y": 280,
+      "width": 340,
+      "height": 155,
+      "textContent": "### 必避陷阱\n1. 自动保存时禁止回灌覆盖光标位置\n2. 行内代码连续标点 `` `A`、`B` `` 防吞字合并\n3. 空嵌套列表按 Backspace 防误删父项\n4. 表格单元格图片/换行切源码防丢失\n5. 源码防意外转义 `\\[\\]` 与中文路径编码\n6. 不可信 Markdown 开启 XSS 过滤"
+    },
+    {
+      "refKey": "grp_qa",
+      "prototypeId": "core.group",
+      "title": "阶段 3 · 脚本工程与发布闭环",
+      "x": 880,
+      "y": 40,
+      "width": 360,
+      "height": 420,
+      "group": { "fillColor": "#10b981", "stageTag": "交付门禁", "collapsed": false }
+    },
+    {
+      "refKey": "qa_script",
+      "prototypeId": "core.text",
+      "title": "Windows 脚本与启动器规范",
+      "x": 905,
+      "y": 110,
+      "width": 310,
+      "height": 135,
+      "textContent": "### 脚本红线\n- `.bat` 强制 `chcp 65001` 与 CRLF，异常停驻防闪退\n- PowerShell 5.1 禁用 `&&`/`||`，统一用 `;` 与 `$LASTEXITCODE`\n- 桌面入口使用 WinExe 零黑框启动器，发布前清理运行中旧进程与陈旧资源"
+    },
+    {
+      "refKey": "qa_check",
+      "prototypeId": "core.checklist",
+      "title": "交付验收清单",
+      "x": 905,
+      "y": 265,
+      "width": 310,
+      "height": 175,
+      "checklist": [
+        { "id": "wpf_1", "text": "前端 Biome + tsc + Vitest 全绿", "status": "todo", "note": "" },
+        { "id": "wpf_2", "text": "C# Core/CLI/Desktop 构建与测试通过", "status": "todo", "note": "" },
+        { "id": "wpf_3", "text": "四主题 + DPI 滑块 + Ctrl+F 高亮实测", "status": "todo", "note": "" },
+        { "id": "wpf_4", "text": "BuildRelease 产物离线启动无黑屏", "status": "todo", "note": "" }
+      ]
+    }
+  ],
+  "seedEdges": [
+    { "sourceRefKey": "host_arch", "targetRefKey": "ui_tokens", "semanticKind": "normal", "branchKind": "default", "label": "宿主托管" },
+    { "sourceRefKey": "host_ipc", "targetRefKey": "ui_tiptap", "semanticKind": "normal", "branchKind": "default", "label": "IPC 读写" },
+    { "sourceRefKey": "ui_tokens", "targetRefKey": "qa_check", "semanticKind": "normal", "branchKind": "default", "label": "自检门禁" }
+  ]
+}

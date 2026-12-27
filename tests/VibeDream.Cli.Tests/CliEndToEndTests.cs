@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using Xunit;
@@ -214,6 +215,321 @@ public sealed class CliEndToEndTests {
         }
         finally {
             if (Directory.Exists(workDir)) Directory.Delete(workDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Cli_Issue021_InstallZip_And_MountTemplateAsChild() {
+        string modsDir = Path.Combine(ResolveRepoRoot(), "mods");
+        string tempRoot = Path.Combine(Path.GetTempPath(), "VibeDreamCliTests", $"issue021_{Guid.NewGuid():N}");
+        string userModsDir = Path.Combine(tempRoot, "user_mods");
+        string workDir = Path.Combine(tempRoot, "ws");
+        string zipPath = Path.Combine(tempRoot, "cli-test-mod.zip");
+        Directory.CreateDirectory(tempRoot);
+
+        try {
+            using (ZipArchive zip = ZipFile.Open(zipPath, ZipArchiveMode.Create)) {
+                ZipArchiveEntry modEntry = zip.CreateEntry("cli-pack/mod.toml");
+                using (StreamWriter w = new(modEntry.Open(), Encoding.UTF8)) {
+                    w.WriteLine("[mod]");
+                    w.WriteLine("id = \"cli-pack\"");
+                    w.WriteLine("name = \"CLI Test Pack\"");
+                    w.WriteLine("version = \"1.0.0\"");
+                }
+
+                ZipArchiveEntry tplEntry = zip.CreateEntry("templates/cli-sub-demo.template.json");
+                using (StreamWriter w = new(tplEntry.Open(), Encoding.UTF8)) {
+                    w.Write("""
+{
+  "templateId": "cli-sub-demo",
+  "name": "CLI挂载子画布测试",
+  "requiredMods": ["core", "cli-pack"],
+  "seedNodes": [
+    { "refKey": "n1", "prototypeId": "core.text", "title": "挂载节点", "x": 80, "y": 80, "textContent": "hello" }
+  ],
+  "seedEdges": [],
+  "subCanvases": [
+    {
+      "canvasKey": "nested_qa",
+      "title": "嵌套QA子画布",
+      "seedNodes": [
+        { "refKey": "q1", "prototypeId": "core.text", "title": "QA条目", "x": 40, "y": 40 }
+      ],
+      "seedEdges": []
+    }
+  ]
+}
+""");
+                }
+            }
+
+            // 1. Install .zip mod via CLI into custom user mods dir
+            (int c1, string o1, string e1) = RunCli("mod", "install-zip", zipPath, "--target-dir", userModsDir, "--mods-dir", modsDir);
+            Assert.True(c1 == 0, e1);
+            using (JsonDocument d1 = JsonDocument.Parse(o1)) {
+                Assert.True(d1.RootElement.GetProperty("ok").GetBoolean());
+                Assert.Contains("cli-pack", d1.RootElement.GetProperty("installedMods").EnumerateArray().Select(x => x.GetString()));
+            }
+
+            // 2. Create blank workspace & mount installed template as child canvas
+            (int c2, _, string e2) = RunCli("ws", "create", "--dir", workDir, "--title", "挂载实测", "--template", "blank", "--mods-dir", modsDir);
+            Assert.True(c2 == 0, e2);
+
+            (int c3, string o3, string e3) = RunCli(
+                "canvas", "mount-template",
+                "--ws", workDir,
+                "--template", "cli-sub-demo",
+                "--as-child",
+                "--mods-dir", modsDir,
+                "--user-mods-dir", userModsDir);
+            Assert.True(c3 == 0, e3);
+            string mountedCanvasId;
+            using (JsonDocument d3 = JsonDocument.Parse(o3)) {
+                Assert.True(d3.RootElement.GetProperty("ok").GetBoolean());
+                Assert.Equal(1, d3.RootElement.GetProperty("subCanvasCount").GetInt32());
+                Assert.Equal(3, d3.RootElement.GetProperty("totalCanvases").GetInt32());
+                Assert.Equal(1, d3.RootElement.GetProperty("nodeCount").GetInt32());
+                mountedCanvasId = d3.RootElement.GetProperty("canvasId").GetString()!;
+            }
+
+            // 3. 回归验证：紧接着执行 ws info，磁盘 activeCanvasId 必须停留在挂载后的父画布而非嵌套子画布
+            (int c4, string o4, string e4) = RunCli("ws", "info", "--ws", workDir, "--mods-dir", modsDir, "--user-mods-dir", userModsDir);
+            Assert.True(c4 == 0, e4);
+            using (JsonDocument d4 = JsonDocument.Parse(o4)) {
+                Assert.Equal(mountedCanvasId, d4.RootElement.GetProperty("activeCanvasId").GetString());
+                Assert.Equal(mountedCanvasId, d4.RootElement.GetProperty("manifest").GetProperty("activeCanvasId").GetString());
+            }
+        }
+        finally {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Cli_Issue022_GateResolve_ChecklistSet_ChecklistExport_And_GroupExplain() {
+        string modsDir = Path.Combine(ResolveRepoRoot(), "mods");
+        string workDir = Path.Combine(Path.GetTempPath(), "VibeDreamCliTests", $"issue022_{Guid.NewGuid():N}");
+        try {
+            (int c0, _, string e0) = RunCli("ws", "create", "--dir", workDir, "--title", "五原语CLI测试", "--template", "blank", "--mods-dir", modsDir);
+            Assert.True(c0 == 0, e0);
+
+            // Add group, human_gate, and checklist inside group bounds
+            (int cg, _, string eg) = RunCli("node", "add", "--ws", workDir, "--proto", "core.group", "--title", "Stage1阶段", "--stage-tag", "Stage 1", "--x", "0", "--y", "0", "--width", "900", "--height", "500", "--mods-dir", modsDir);
+            Assert.True(cg == 0, eg);
+
+            (int cGateAdd, _, string eGateAdd) = RunCli("node", "add", "--ws", workDir, "--proto", "core.human_gate", "--title", "里程碑门禁", "--x", "100", "--y", "100", "--mods-dir", modsDir);
+            Assert.True(cGateAdd == 0, eGateAdd);
+
+            (int cGateRes, string oGateRes, string eGateRes) = RunCli("node", "gate-resolve", "--ws", workDir, "--node", "里程碑门禁", "--status", "approved", "--feedback", "审图通过", "--bb-key", "m1_passed", "--mods-dir", modsDir);
+            Assert.True(cGateRes == 0, eGateRes);
+            using (JsonDocument dg = JsonDocument.Parse(oGateRes)) {
+                Assert.Equal("true", dg.RootElement.GetProperty("blackboard").GetProperty("m1_passed").GetString());
+            }
+
+            (int cChkAdd, _, string eChkAdd) = RunCli("node", "add", "--ws", workDir, "--proto", "core.checklist", "--title", "交付验收单", "--x", "450", "--y", "100", "--mods-dir", modsDir);
+            Assert.True(cChkAdd == 0, eChkAdd);
+
+            (int cChkSet, _, string eChkSet) = RunCli("node", "checklist-set", "--ws", workDir, "--node", "交付验收单", "--item", "chk_1", "--status", "verified_live", "--note", "已亲验", "--mods-dir", modsDir);
+            Assert.True(cChkSet == 0, eChkSet);
+
+            (int cChkExp, string oChkExp, string eChkExp) = RunCli("node", "checklist-export", "--ws", workDir, "--node", "交付验收单", "--mods-dir", modsDir);
+            Assert.True(cChkExp == 0, eChkExp);
+            Assert.Contains("已亲验", oChkExp);
+
+            (int cExplain, string oExplain, string eExplain) = RunCli("explain", "--ws", workDir, "--mods-dir", modsDir);
+            Assert.True(cExplain == 0, eExplain);
+            Assert.Contains("阶段分组: Stage1阶段 [Stage 1]", oExplain);
+            Assert.Contains("里程碑门禁", oExplain);
+        }
+        finally {
+            if (Directory.Exists(workDir)) Directory.Delete(workDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Cli_Issue023_GraphApply_LayoutAuto_And_ExportDocMd() {
+        string modsDir = Path.Combine(ResolveRepoRoot(), "mods");
+        string tempRoot = Path.Combine(Path.GetTempPath(), "VibeDreamCliTests", $"issue023_{Guid.NewGuid():N}");
+        string workDir = Path.Combine(tempRoot, "ws");
+        string roDir = Path.Combine(tempRoot, "docs_ro");
+        string patchFile = Path.Combine(tempRoot, "patch.json");
+        string exportMd = Path.Combine(tempRoot, "exported_doc.md");
+        Directory.CreateDirectory(roDir);
+
+        try {
+            (int c0, _, string e0) = RunCli("ws", "create", "--dir", workDir, "--title", "ISSUE023_CLI画布", "--template", "blank", "--mods-dir", modsDir);
+            Assert.True(c0 == 0, e0);
+
+            // 1. ws add-readonly-root
+            (int cRo, string oRo, string eRo) = RunCli("ws", "add-readonly-root", "--ws", workDir, "--root", roDir, "--mods-dir", modsDir);
+            Assert.True(cRo == 0, eRo);
+            using (JsonDocument dRo = JsonDocument.Parse(oRo)) {
+                Assert.True(dRo.RootElement.GetProperty("ok").GetBoolean());
+            }
+
+            // 2. graph apply
+            File.WriteAllText(patchFile, """
+{
+  "addNodes": [
+    { "refKey": "g", "prototypeId": "core.group", "title": "总览分组", "x": 0, "y": 0, "width": 700, "height": 400 },
+    { "refKey": "a", "prototypeId": "core.text", "title": "需求文档", "x": 60, "y": 60, "textContent": "# 需求\n要点A", "slice": "#L1-L2", "sourceRef": "req.md#L1-L2" },
+    { "refKey": "b", "prototypeId": "core.text", "title": "设计文档", "x": 80, "y": 80, "textContent": "# 设计\n模块B" }
+  ],
+  "addEdges": [
+    { "sourceRefKey": "a", "targetRefKey": "b", "semanticKind": "reference", "label": "引用" }
+  ]
+}
+""");
+            (int cPatch, string oPatch, string ePatch) = RunCli("graph", "apply", "--ws", workDir, "--patch", patchFile, "--mods-dir", modsDir);
+            Assert.True(cPatch == 0, ePatch);
+            using (JsonDocument dPatch = JsonDocument.Parse(oPatch)) {
+                Assert.Equal(3, dPatch.RootElement.GetProperty("addedNodes").GetInt32());
+                Assert.Equal(1, dPatch.RootElement.GetProperty("addedEdges").GetInt32());
+            }
+
+            // 3. layout auto
+            (int cLay, string oLay, string eLay) = RunCli("layout", "auto", "--ws", workDir, "--direction", "LR", "--respect-groups", "--mods-dir", modsDir);
+            Assert.True(cLay == 0, eLay);
+            using (JsonDocument dLay = JsonDocument.Parse(oLay)) {
+                Assert.True(dLay.RootElement.GetProperty("ok").GetBoolean());
+            }
+
+            // 4. export doc-md
+            (int cExp, string oExp, string eExp) = RunCli("export", "doc-md", "--ws", workDir, "--out", exportMd, "--mods-dir", modsDir);
+            Assert.True(cExp == 0, eExp);
+            Assert.True(File.Exists(exportMd));
+            string mdText = File.ReadAllText(exportMd);
+            Assert.Contains("```mermaid", mdText);
+            Assert.Contains("subgraph G1[\"总览分组\"]", mdText);
+            Assert.Contains("-.->", mdText);
+            Assert.Contains("req.md#L1-L2", mdText);
+            using (JsonDocument dExp = JsonDocument.Parse(oExp)) {
+                Assert.True(dExp.RootElement.GetProperty("ok").GetBoolean());
+            }
+        }
+        finally {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Cli_ConfigStudio_ReverseForward_EndToEnd() {
+        string modsDir = Path.Combine(ResolveRepoRoot(), "mods");
+        string tempRoot = Path.Combine(Path.GetTempPath(), "VibeDreamCliTests", $"cfgstudio_{Guid.NewGuid():N}");
+        string defsDir = Path.Combine(tempRoot, "defs");
+        string outDir = Path.Combine(tempRoot, "out");
+        Directory.CreateDirectory(defsDir);
+        Directory.CreateDirectory(outDir);
+
+        try {
+            File.WriteAllText(Path.Combine(defsDir, "demo.item.s.toml"), """
+schema_version = 1
+
+[[items]]
+id = "sword_01"
+atk = 25
+""");
+
+            // 1. scan
+            (int cs, string os, string es) = RunCli("configir", "scan", "--dir", defsDir, "--out-dir", outDir, "--mods-dir", modsDir);
+            Assert.True(cs == 0, es);
+            using (JsonDocument ds = JsonDocument.Parse(os)) {
+                Assert.Equal(1, ds.RootElement.GetProperty("result").GetProperty("validFiles").GetInt32());
+            }
+
+            // 2. aggregate
+            (int ca, string oa, string ea) = RunCli("configir", "aggregate", "--dir", defsDir, "--out-dir", outDir, "--materialize", "--mods-dir", modsDir);
+            Assert.True(ca == 0, ea);
+            string giantPath;
+            using (JsonDocument da = JsonDocument.Parse(oa)) {
+                giantPath = da.RootElement.GetProperty("result").GetProperty("groups")[0].GetProperty("giantIrPath").GetString()!;
+                Assert.True(File.Exists(giantPath));
+            }
+
+            // 3. extract-template
+            (int ct, string ot, string et) = RunCli("configir", "extract-template", "--giant", giantPath, "--out-dir", outDir, "--class-name", "Item", "--materialize", "--mods-dir", modsDir);
+            Assert.True(ct == 0, et);
+            string irtPath;
+            using (JsonDocument dt = JsonDocument.Parse(ot)) {
+                irtPath = dt.RootElement.GetProperty("result").GetProperty("templateIrtPath").GetString()!;
+                Assert.True(File.Exists(irtPath));
+            }
+
+            // 4. validate (no rules -> valid)
+            (int cv, string ov, string ev) = RunCli("configir", "validate", "--ir", giantPath, "--mods-dir", modsDir);
+            Assert.True(cv == 0, ev);
+            using (JsonDocument dv = JsonDocument.Parse(ov)) {
+                Assert.True(dv.RootElement.GetProperty("ok").GetBoolean());
+            }
+
+            // 5. write-back giant IR -> json
+            string jsonOut = Path.Combine(outDir, "item.json");
+            (int cw, string ow, string ew) = RunCli("configir", "write-back", "--ir", giantPath, "--format", "json", "--out", jsonOut, "--mods-dir", modsDir);
+            Assert.True(cw == 0, ew);
+            Assert.True(File.Exists(jsonOut));
+            using (JsonDocument dw = JsonDocument.Parse(ow)) {
+                Assert.True(dw.RootElement.GetProperty("ok").GetBoolean());
+            }
+        }
+        finally {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Cli_ModAuthoringTemplate_LintAndPackage_ConfigStudio() {
+        string modsDir = Path.Combine(ResolveRepoRoot(), "mods");
+        string configStudioDir = Path.Combine(modsDir, "config-studio");
+        string tempRoot = Path.Combine(Path.GetTempPath(), "VibeDreamCliTests", $"modauth_{Guid.NewGuid():N}");
+        string workDir = Path.Combine(tempRoot, "ws");
+
+        try {
+            // 1. template list must expose mod-authoring-workbench
+            (int cl, string ol, string el) = RunCli("template", "list", "--mods-dir", modsDir);
+            Assert.True(cl == 0, el);
+            Assert.Contains("mod-authoring-workbench", ol);
+
+            // 2. Create workspace from template (1 main + 1 sub-canvas)
+            (int c0, _, string e0) = RunCli("ws", "create", "--dir", workDir, "--title", "模组开发工坊测试", "--template", "mod-authoring-workbench", "--mods-dir", modsDir);
+            Assert.True(c0 == 0, e0);
+
+            (int cc, string oc, string ec) = RunCli("canvas", "list", "--ws", workDir, "--mods-dir", modsDir);
+            Assert.True(cc == 0, ec);
+            using (JsonDocument dc = JsonDocument.Parse(oc)) {
+                Assert.Equal(2, dc.RootElement.GetProperty("canvases").GetArrayLength());
+            }
+
+            // 3. Bind mods/config-studio & run lint + BT gate + zip pack
+            (int cu, _, string eu) = RunCli("node", "update", "--ws", workDir, "--node", "目标模组源码目录 (mods/<modId>)", "--folder", configStudioDir, "--mods-dir", modsDir);
+            Assert.True(cu == 0, eu);
+
+            (int cLint, string oLint, string eLint) = RunCli("run", "node", "--ws", workDir, "--node", "一键模组规范静态检查", "--mods-dir", modsDir);
+            Assert.True(cLint == 0, eLint);
+            using (JsonDocument dLint = JsonDocument.Parse(oLint)) {
+                Assert.True(dLint.RootElement.GetProperty("ok").GetBoolean());
+            }
+
+            (int cBt, string oBt, string eBt) = RunCli("run", "bt", "--ws", workDir, "--start", "规范检查门禁", "--mods-dir", modsDir);
+            Assert.True(cBt == 0, eBt);
+            using (JsonDocument dBt = JsonDocument.Parse(oBt)) {
+                Assert.Equal("true", dBt.RootElement.GetProperty("blackboard").GetProperty("modLintPassed").GetString());
+                Assert.Equal("trueBranch", dBt.RootElement.GetProperty("trace")[0].GetProperty("takenBranch").GetString());
+            }
+
+            (int cPack, string oPack, string ePack) = RunCli("run", "node", "--ws", workDir, "--node", "一键打包模组 .zip", "--mods-dir", modsDir);
+            Assert.True(cPack == 0, ePack);
+            using (JsonDocument dPack = JsonDocument.Parse(oPack)) {
+                Assert.True(dPack.RootElement.GetProperty("ok").GetBoolean());
+                string relZip = dPack.RootElement.GetProperty("tail").GetProperty("fileRelativePath").GetString()!;
+                string absZip = Path.Combine(workDir, relZip.Replace('/', Path.DirectorySeparatorChar));
+                Assert.True(File.Exists(absZip));
+                using ZipArchive zip = ZipFile.OpenRead(absZip);
+                Assert.Contains(zip.Entries, e => e.FullName == "config-studio/mod.toml");
+                Assert.DoesNotContain(zip.Entries, e => e.FullName.Contains("__pycache__"));
+            }
+        }
+        finally {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
         }
     }
 }

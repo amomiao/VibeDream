@@ -1,55 +1,59 @@
 @echo off
-chcp 936 >nul
+chcp 65001 >nul
 setlocal EnableExtensions
 
 set "ROOT=%~dp0"
 if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
 
 echo ==================================================
-echo   VibeDream ×ÀÃæ¶Ë + CLI ·¢²¼¹¹½¨ (BuildRelease)
+echo   VibeDream æ¡Œé¢ç«¯ + CLI å‘å¸ƒæ„å»º (BuildRelease)
 echo ==================================================
 
-echo [1/5] Í£Ö¹ÔËĞĞÖĞµÄ VibeDream ½ø³ÌÒÔÊÍ·ÅÎÄ¼şËø...
+echo [1/5] åœæ­¢è¿è¡Œä¸­çš„ VibeDream è¿›ç¨‹ä»¥é‡Šæ”¾æ–‡ä»¶é”...
 taskkill /F /IM VibeDreamDesktop.exe >nul 2>&1
 taskkill /F /IM VibeDreamLauncher.exe >nul 2>&1
 
-echo [2/5] ¹¹½¨Ç°¶Ë¾²Ì¬²úÎïµ½ VibeDream.Desktop\wwwroot...
+echo [2/5] æ„å»ºå‰ç«¯é™æ€äº§ç‰©åˆ° VibeDream.Desktop\wwwroot...
 pushd "%ROOT%\src\vibedream-web"
 call npm run build
 if errorlevel 1 (
     popd
-    echo [Ê§°Ü] Ç°¶ËÉú²ú´ò°üÊ§°Ü¡£
+    echo [å¤±è´¥] å‰ç«¯ç”Ÿäº§æ‰“åŒ…å¤±è´¥ã€‚
     goto :HALT_ERR
 )
 popd
 
-echo [3/5] ·¢²¼×ÀÃæËŞÖ÷ dist\VibeDreamDesktop...
+echo [3/5] å‘å¸ƒæ¡Œé¢å®¿ä¸» dist\VibeDreamDesktopï¼ˆåŒæ­¥ç»Ÿä¸€ mods ä¸ templates çœŸæºï¼‰...
+if exist "%ROOT%\dist\VibeDreamDesktop\mods" rmdir /S /Q "%ROOT%\dist\VibeDreamDesktop\mods"
+if exist "%ROOT%\dist\VibeDreamDesktop\templates" rmdir /S /Q "%ROOT%\dist\VibeDreamDesktop\templates"
 dotnet publish "%ROOT%\src\VibeDream.Desktop\VibeDream.Desktop.csproj" -c Release -r win-x64 --self-contained false -o "%ROOT%\dist\VibeDreamDesktop" --nologo
 if errorlevel 1 (
-    echo [Ê§°Ü] VibeDreamDesktop ·¢²¼Ê§°Ü¡£
+    echo [å¤±è´¥] VibeDreamDesktop å‘å¸ƒå¤±è´¥ã€‚
     goto :HALT_ERR
 )
 
-echo [4/5] ·¢²¼ Agent ÃüÁîĞĞÇÅ dist\VibeDreamCli...
+echo [4/5] å‘å¸ƒ Agent å‘½ä»¤è¡Œæ¡¥ dist\VibeDreamCliï¼ˆåŒæ­¥ç»Ÿä¸€ mods ä¸ templates çœŸæºï¼‰...
+if exist "%ROOT%\dist\VibeDreamCli\mods" rmdir /S /Q "%ROOT%\dist\VibeDreamCli\mods"
+if exist "%ROOT%\dist\VibeDreamCli\templates" rmdir /S /Q "%ROOT%\dist\VibeDreamCli\templates"
 dotnet publish "%ROOT%\src\VibeDream.Cli\VibeDream.Cli.csproj" -c Release -r win-x64 --self-contained false -o "%ROOT%\dist\VibeDreamCli" --nologo
 if errorlevel 1 (
-    echo [Ê§°Ü] VibeDreamCli ·¢²¼Ê§°Ü¡£
+    echo [å¤±è´¥] VibeDreamCli å‘å¸ƒå¤±è´¥ã€‚
     goto :HALT_ERR
 )
 
-echo [5/5] ·¢²¼¸ùÄ¿Â¼µ¥ÎÄ¼şÁãºÚ¿òÆô¶¯Æ÷ VibeDreamLauncher.exe...
+echo [5/5] å‘å¸ƒæ ¹ç›®å½•å•æ–‡ä»¶é›¶é»‘æ¡†å¯åŠ¨å™¨ VibeDreamLauncher.exe...
 dotnet publish "%ROOT%\src\VibeDream.Launcher\VibeDream.Launcher.csproj" -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o "%ROOT%\dist\VibeDreamLauncher" --nologo
 if errorlevel 1 (
-    echo [Ê§°Ü] VibeDreamLauncher ·¢²¼Ê§°Ü¡£
+    echo [å¤±è´¥] VibeDreamLauncher å‘å¸ƒå¤±è´¥ã€‚
     goto :HALT_ERR
 )
 copy /Y "%ROOT%\dist\VibeDreamLauncher\VibeDreamLauncher.exe" "%ROOT%\VibeDreamLauncher.exe" >nul
 
 echo.
-echo [³É¹¦] Release ¹¹½¨Íê³É£¡
-echo   - Æô¶¯Èë¿Ú: %ROOT%\VibeDreamLauncher.exe
-echo   - ×ÀÃæËŞÖ÷: %ROOT%\dist\VibeDreamDesktop\VibeDreamDesktop.exe
-echo   - CLI ÇÅ½Ó: %ROOT%\dist\VibeDreamCli\vibedream.exe
+echo [æˆåŠŸ] Release æ„å»ºå®Œæˆï¼
+echo   - å¯åŠ¨å…¥å£: %ROOT%\VibeDreamLauncher.exe
+echo   - æ¡Œé¢å®¿ä¸»: %ROOT%\dist\VibeDreamDesktop\VibeDreamDesktop.exe
+echo   - CLI æ¡¥æ¥: %ROOT%\dist\VibeDreamCli\vibedream.exe
 set "EXIT_CODE=0"
 goto :HALT
 

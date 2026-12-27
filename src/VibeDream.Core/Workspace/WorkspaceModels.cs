@@ -23,6 +23,9 @@ public sealed class VibeProjectManifest {
     /// <summary> 本项目已启用的模组 ID 列表（仅启用的模组节点可在画布中被调用） </summary>
     public List<string> EnabledMods { get; set; } = new() { "core" };
 
+    /// <summary> 受控只读外部目录白名单（仅放行 core.file.text / core.file.image 只读热读取，写操作与脚本执行仍严守 workspaceRoot） </summary>
+    public List<string> AllowedReadOnlyRoots { get; set; } = new();
+
     /// <summary> 当前激活画布 ID </summary>
     public string ActiveCanvasId { get; set; } = string.Empty;
 

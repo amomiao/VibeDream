@@ -22,9 +22,17 @@ export interface ModMenuGroup {
 export interface NodeCatalogTree {
   baseDirect: NodePrototypeManifest[];
   fileProtos: NodePrototypeManifest[];
+  workflowProtos: NodePrototypeManifest[];
   behaviorGroups: BehaviorSubGroup[];
   modGroups: ModMenuGroup[];
 }
+
+const WORKFLOW_UTILITY_EXTENDS = new Set([
+  'humanGateContainer',
+  'groupContainer',
+  'checklistContainer',
+  'canvasPortalContainer',
+]);
 
 const COMPOSITE_KINDS = new Set([
   'sequence',
@@ -54,6 +62,7 @@ export function buildNodeCatalogTree(
 
   const baseDirect: NodePrototypeManifest[] = [];
   const fileProtos: NodePrototypeManifest[] = [];
+  const workflowProtos: NodePrototypeManifest[] = [];
   const composites: NodePrototypeManifest[] = [];
   const decorators: NodePrototypeManifest[] = [];
   const leaves: NodePrototypeManifest[] = [];
@@ -78,6 +87,11 @@ export function buildNodeCatalogTree(
 
     if (proto.extends === 'fileContainer') {
       fileProtos.push(proto);
+      continue;
+    }
+
+    if (WORKFLOW_UTILITY_EXTENDS.has(proto.extends)) {
+      workflowProtos.push(proto);
       continue;
     }
 
@@ -128,6 +142,7 @@ export function buildNodeCatalogTree(
   return {
     baseDirect,
     fileProtos,
+    workflowProtos,
     behaviorGroups,
     modGroups,
   };

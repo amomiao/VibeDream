@@ -1,0 +1,35 @@
+{
+  "id": "scan_default",
+  "name": "目录扫描 · 全部支持格式",
+  "category": "reverse",
+  "description": "只读扫描上游目录节点（或模组设置中的默认目录），识别全部 ConfigIR 支持的配置文件并按复合后缀分组诊断。",
+  "timeout_ms": 60000,
+  "input_limits": {
+    "image": 0,
+    "video": 0,
+    "audio": 0,
+    "text": 2
+  },
+  "parameters": {
+    "file_filter": "all",
+    "recursive": "true"
+  },
+  "parameter_schemas": {
+    "file_filter": {
+      "label": "扫描格式过滤",
+      "control_type": "chips",
+      "options": ["all", "toml", "json", "ini", "ir"],
+      "option_labels": {
+        "all": "全部支持格式",
+        "toml": "仅 TOML",
+        "json": "仅 JSON",
+        "ini": "仅 INI/CFG",
+        "ir": "仅 IR/IRT"
+      }
+    },
+    "recursive": {
+      "label": "递归扫描子目录",
+      "control_type": "boolean"
+    }
+  }
+}

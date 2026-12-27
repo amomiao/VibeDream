@@ -1,0 +1,37 @@
+{
+  "id": "dotnet_core_gate",
+  "name": "Core 离线单测与编译门禁",
+  "category": "qa",
+  "description": "运行 dotnet test / build 验证逻辑层单测全绿且 0 警告。",
+  "timeout_ms": 180000,
+  "input_limits": {
+    "image": 0,
+    "video": 0,
+    "audio": 0,
+    "text": 0
+  },
+  "parameters": {
+    "target_scope": "test_and_build",
+    "fail_fast": "true"
+  },
+  "parameter_schemas": {
+    "target_scope": {
+      "label": "检查范围",
+      "control_type": "chips",
+      "options": [
+        "core_tests",
+        "build_only",
+        "test_and_build"
+      ],
+      "option_labels": {
+        "core_tests": "仅离线单测",
+        "build_only": "仅编译检查",
+        "test_and_build": "单测 + 全量编译"
+      }
+    },
+    "fail_fast": {
+      "label": "首个失败立即中止",
+      "control_type": "boolean"
+    }
+  }
+}

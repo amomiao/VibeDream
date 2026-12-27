@@ -1,21 +1,33 @@
 namespace VibeDream.Core.IR;
 
-/// <summary> 画布节点硬编码原语类别（4 大基础容器原语 + 行为控制节点） </summary>
+/// <summary> 画布节点硬编码原语类别（核心通用容器原语 + 行为控制节点） </summary>
 public enum NodePrimitiveKind {
     /// <summary> 文本容器（收 | 发，Look First 实时展示） </summary>
     TextContainer,
 
-    /// <summary> 文件容器（仅发，依据扩展名自动多态为文本/图片/视频/音乐/源码文件） </summary>
+    /// <summary> 文件容器（仅发，依据扩展名自动多态为文本/图片/视频/音乐/源码/目录） </summary>
     FileContainer,
 
-    /// <summary> 执行容器（可配置收 | 发，原生通过 .bat/.ps1 完成 OS IO，执行后右侧拉出小尾巴） </summary>
+    /// <summary> 执行容器（可配置收 | 发，原生通过脚本完成 OS IO，执行后右侧拉出小尾巴） </summary>
     ExecutionContainer,
 
-    /// <summary> 模块容器（文本大头 + 下缀 ConfigIR 矮窄小条目，支持折叠↔展开与每行独立收|发） </summary>
+    /// <summary> 模块容器（文本大头 + 下缀 ConfigIR 矮窄小条目，支持每行独立收|发） </summary>
     ModuleContainer,
 
     /// <summary> 行为节点（借鉴 Momos.BehaviorTree，区分 True/False 出口分支与 Running 状态） </summary>
-    BehaviorContainer
+    BehaviorContainer,
+
+    /// <summary> 人机审批/挂起门禁节点（支持 pause_for_human / auto_pass / checklist_only 与黑板回写） </summary>
+    HumanGateContainer,
+
+    /// <summary> 视觉分组框 / 阶段泳道容器（逻辑+视觉分区，支持整体拖拽与 explain 分章） </summary>
+    GroupContainer,
+
+    /// <summary> 可勾选状态核查清单 / 交付验收单节点 </summary>
+    ChecklistContainer,
+
+    /// <summary> 子画布传送门节点（主画布拓扑内双击钻入目标子画布） </summary>
+    CanvasPortalContainer
 }
 
 /// <summary> 文件容器基于扩展名自动嗅探的多态媒体子类型 </summary>
@@ -25,7 +37,8 @@ public enum FileMediaSubKind {
     Image,
     Video,
     Audio,
-    Code
+    Code,
+    Folder
 }
 
 /// <summary> 节点端口连接方向约束 </summary>
@@ -45,7 +58,13 @@ public enum EdgeSemanticKind {
     TypeAssociation,
 
     /// <summary> 状态机/行为树控制流转边（支持 True/False 条件标签） </summary>
-    StateTransition
+    StateTransition,
+
+    /// <summary> 文档参考引用边（虚线单箭头） </summary>
+    Reference,
+
+    /// <summary> 双向关联/协作边（实线双向箭头） </summary>
+    Bidirectional
 }
 
 /// <summary> 行为节点输出分支类别 </summary>

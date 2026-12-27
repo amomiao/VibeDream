@@ -19,6 +19,15 @@ public sealed class NodeSlotIR {
     /// <summary> 可选 ConfigIR 渲染微件 Tag（如 vibe.widget = "color"） </summary>
     public string? Widget { get; set; }
 
+    /// <summary> 可选本地化/中文显示译名（对应 ConfigIR vibe.label Tag，不篡改底层配置键 Name） </summary>
+    public string? DisplayLabel { get; set; }
+
+    /// <summary> 可选字段说明与译注（对应 ConfigIR vibe.desc Tag，可源自 _comment 或术语词典） </summary>
+    public string? Description { get; set; }
+
+    /// <summary> 可选自定义 ConfigIR 标签映射 </summary>
+    public Dictionary<string, string> Tags { get; set; } = new(StringComparer.Ordinal);
+
     public bool AllowInput { get; set; }
     public bool AllowOutput { get; set; }
 
@@ -150,6 +159,42 @@ public sealed class BehaviorSpecIR {
     public string? AiCompletedGuardCode { get; set; }
 }
 
+/// <summary> 人机审批 / 挂起门禁配置 (core.human_gate) </summary>
+public sealed class HumanGateSpecIR {
+    /// <summary> pause_for_human | auto_pass | checklist_only </summary>
+    public string GateMode { get; set; } = "pause_for_human";
+
+    /// <summary> pending | approved | rejected </summary>
+    public string ApprovalStatus { get; set; } = "pending";
+
+    /// <summary> 人类审批批注或打回理由 </summary>
+    public string HumanFeedback { get; set; } = string.Empty;
+
+    /// <summary> 审批结果自动回写的黑板键名（默认 human_gate_passed） </summary>
+    public string WriteBlackboardKey { get; set; } = "human_gate_passed";
+
+    /// <summary> 面向审批人的审阅说明/要点提示 </summary>
+    public string PromptSummary { get; set; } = string.Empty;
+}
+
+/// <summary> 视觉分组框 / 阶段泳道容器配置 (core.group) </summary>
+public sealed class GroupSpecIR {
+    public string FillColor { get; set; } = "rgba(56, 189, 248, 0.08)";
+    public string StageTag { get; set; } = string.Empty;
+    public bool Collapsed { get; set; }
+}
+
+/// <summary> 可勾选核查清单单条项目 (core.checklist) </summary>
+public sealed class ChecklistItemIR {
+    public string Id { get; set; } = string.Empty;
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary> todo | verified_live | simulated_only | unverified | failed </summary>
+    public string Status { get; set; } = "todo";
+
+    public string Note { get; set; } = string.Empty;
+}
+
 /// <summary> 所有硬编码节点与配置多态节点的统一运行时 IR 实例 </summary>
 public sealed class CanvasNodeIR {
     public string NodeId { get; set; } = string.Empty;
@@ -183,10 +228,16 @@ public sealed class CanvasNodeIR {
     /// <summary> 文字/文本文件节点 C 态字体大小（px） </summary>
     public int FontSize { get; set; } = 13;
 
-    /// <summary> FileContainer 绑定的相对工作区路径（或外部文件路径）与 SHA-256 脏校验 </summary>
+    /// <summary> FileContainer 绑定的相对工作区路径（或外部目录/文件路径）与 SHA-256 脏校验 </summary>
     public string? FilePath { get; set; }
     public string? SourceFileHash { get; set; }
     public bool IsFileDirty { get; set; }
+    public int? FolderFileCount { get; set; }
+    public List<string>? FolderEntriesPreview { get; set; }
+    /// <summary> 可选内容切片锚点（如 #L10-L80 或 #二级标题） </summary>
+    public string? ContentSliceAnchor { get; set; }
+    /// <summary> 可选外部源码/文档定位引用（如 path/to/file.cs:42） </summary>
+    public string? SourceRef { get; set; }
 
     /// <summary> ModuleContainer 专属：是否展开为子图视图、展示粒度、绑定的存档特殊 .ir 相对路径 </summary>
     public bool IsExpanded { get; set; }
@@ -204,6 +255,18 @@ public sealed class CanvasNodeIR {
 
     /// <summary> BehaviorContainer 专属：条件/动作意图与黑板配置 </summary>
     public BehaviorSpecIR? Behavior { get; set; }
+
+    /// <summary> HumanGateContainer 专属：人机审批门禁配置 </summary>
+    public HumanGateSpecIR? HumanGate { get; set; }
+
+    /// <summary> GroupContainer 专属：视觉分组框 / 阶段泳道配置 </summary>
+    public GroupSpecIR? Group { get; set; }
+
+    /// <summary> ChecklistContainer 专属：可勾选核查清单条目列表 </summary>
+    public List<ChecklistItemIR>? Checklist { get; set; }
+
+    /// <summary> CanvasPortalContainer 专属：目标子画布 ID </summary>
+    public string? TargetCanvasId { get; set; }
 
     /// <summary> 运行时最新执行状态（执行节点与行为节点共用） </summary>
     public BTExecutionState ExecutionState { get; set; } = BTExecutionState.Inactive;
@@ -224,12 +287,24 @@ public sealed class CanvasNodeIR {
         }
 
         if (PrimitiveKind == NodePrimitiveKind.FileContainer && !string.IsNullOrWhiteSpace(FilePath)) {
-            sb.Append($" | 文件({FileSubKind}): {FilePath}");
-            if (IsFileDirty) {
-                sb.Append(" [已标脏]");
+            if (FileSubKind == FileMediaSubKind.Folder) {
+                sb.Append($" | 目录: {FilePath}");
+                if (FolderFileCount.HasValue) sb.Append($" ({FolderFileCount.Value} 项)");
+            }
+            else {
+                sb.Append($" | 文件({FileSubKind}): {FilePath}");
+                if (!string.IsNullOrWhiteSpace(ContentSliceAnchor)) {
+                    sb.Append($" {ContentSliceAnchor}");
+                }
+                if (IsFileDirty) {
+                    sb.Append(" [已标脏]");
+                }
             }
         }
-        else if (PrimitiveKind == NodePrimitiveKind.ModuleContainer) {
+        if (!string.IsNullOrWhiteSpace(SourceRef)) {
+            sb.Append($" | 来源: {SourceRef}");
+        }
+        if (PrimitiveKind == NodePrimitiveKind.ModuleContainer) {
             sb.Append($" | ConfigIR: {ConfigIrFilePath ?? "inline"} | 成员条目: {Slots.Count}");
         }
         else if (PrimitiveKind == NodePrimitiveKind.ExecutionContainer) {
@@ -240,6 +315,25 @@ public sealed class CanvasNodeIR {
         }
         else if (PrimitiveKind == NodePrimitiveKind.BehaviorContainer && Behavior != null) {
             sb.Append($" | 行为({Behavior.ControlKind}): {Behavior.IntentExpression} | 状态: {ExecutionState}");
+        }
+        else if (PrimitiveKind == NodePrimitiveKind.HumanGateContainer && HumanGate != null) {
+            sb.Append($" | 门禁模式: {HumanGate.GateMode} | 审批: {HumanGate.ApprovalStatus} | 写黑板: {HumanGate.WriteBlackboardKey}");
+            if (!string.IsNullOrWhiteSpace(HumanGate.HumanFeedback)) {
+                sb.Append($" | 批注: {HumanGate.HumanFeedback}");
+            }
+        }
+        else if (PrimitiveKind == NodePrimitiveKind.GroupContainer && Group != null) {
+            sb.Append($" | 视觉分组框 ({Width:0}x{Height:0})");
+            if (!string.IsNullOrWhiteSpace(Group.StageTag)) sb.Append($" | 阶段: {Group.StageTag}");
+        }
+        else if (PrimitiveKind == NodePrimitiveKind.ChecklistContainer && Checklist != null) {
+            int live = Checklist.Count(c => string.Equals(c.Status, "verified_live", StringComparison.OrdinalIgnoreCase));
+            int sim = Checklist.Count(c => string.Equals(c.Status, "simulated_only", StringComparison.OrdinalIgnoreCase));
+            int fail = Checklist.Count(c => string.Equals(c.Status, "failed", StringComparison.OrdinalIgnoreCase));
+            sb.Append($" | 清单({Checklist.Count} 项: 实测={live}, 模拟={sim}, 失败={fail})");
+        }
+        else if (PrimitiveKind == NodePrimitiveKind.CanvasPortalContainer) {
+            sb.Append($" | 子画布传送门 -> {TargetCanvasId ?? "<未绑定>"}");
         }
 
         return sb.ToString();

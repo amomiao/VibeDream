@@ -14,6 +14,8 @@ public static class ConfigIRModuleBridge {
     public const string TagEdgeSemantic = "vibe.edgeSemantic";
     public const string TagSummary = "vibe.summary";
     public const string TagWidget = "vibe.widget";
+    public const string TagDisplayLabel = "vibe.label";
+    public const string TagDescription = "vibe.desc";
 
     /// <summary> 解析 .ir / .toml / .json / .ini 等 ConfigIR 支持的任意配置文件 </summary>
     public static bool TryParseFromFile(string filePath, out ConfigIR.IR? ir, out string error) {
@@ -102,6 +104,25 @@ public static class ConfigIRModuleBridge {
             if (!string.IsNullOrWhiteSpace(slot.Widget)) {
                 tagSb.AppendLine($"{nodePath}::{TagWidget} = \"{EscapeTagValue(slot.Widget)}\"");
             }
+            if (!string.IsNullOrWhiteSpace(slot.DisplayLabel)) {
+                tagSb.AppendLine($"{nodePath}::{TagDisplayLabel} = \"{EscapeTagValue(slot.DisplayLabel)}\"");
+            }
+            if (!string.IsNullOrWhiteSpace(slot.Description)) {
+                tagSb.AppendLine($"{nodePath}::{TagDescription} = \"{EscapeTagValue(slot.Description)}\"");
+            }
+            if (slot.Tags is { Count: > 0 }) {
+                foreach (KeyValuePair<string, string> tagKv in slot.Tags) {
+                    if (string.IsNullOrWhiteSpace(tagKv.Key)) continue;
+                    if (string.Equals(tagKv.Key, TagPort, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(tagKv.Key, TagEdgeSemantic, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(tagKv.Key, TagWidget, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(tagKv.Key, TagDisplayLabel, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(tagKv.Key, TagDescription, StringComparison.OrdinalIgnoreCase)) {
+                        continue;
+                    }
+                    tagSb.AppendLine($"{nodePath}::{tagKv.Key.Trim()} = \"{EscapeTagValue(tagKv.Value ?? string.Empty)}\"");
+                }
+            }
 
             if (typeFlag == NodeTypeFlag.Object || typeFlag == NodeTypeFlag.Array) {
                 mainSb.AppendLine($"{nodePath} = @container");
@@ -141,6 +162,12 @@ public static class ConfigIRModuleBridge {
                 ? $"({child.Children?.Length ?? 0} 项)"
                 : (child.HasValue ? (child.Value ?? "null") : "<unset>");
 
+            Dictionary<string, string> customTags = new(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, string> tagKv in child.Tags) {
+                if (tagKv.Key.StartsWith("@ir.", StringComparison.Ordinal)) continue;
+                customTags[tagKv.Key] = tagKv.Value;
+            }
+
             result.Add(new NodeSlotIR {
                 SlotId = $"ir_{i}_{child.Key}",
                 Name = string.IsNullOrEmpty(child.Key) ? $"item_{i}" : child.Key,
@@ -148,6 +175,9 @@ public static class ConfigIRModuleBridge {
                 ValuePreview = preview,
                 ConfigIrPath = child.Path,
                 Widget = child.GetTag(TagWidget),
+                DisplayLabel = child.GetTag(TagDisplayLabel),
+                Description = child.GetTag(TagDescription),
+                Tags = customTags,
                 AllowInput = allowIn,
                 AllowOutput = allowOut,
                 PreferredEdgeSemantic = edgeSemantic

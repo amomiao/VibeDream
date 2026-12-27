@@ -1,0 +1,33 @@
+{
+  "id": "i18n_sync_default",
+  "name": "翻译同步 · 内置词典自动中文化",
+  "category": "i18n",
+  "description": "在不修改底层配置原键的前提下，为画布所有 ModuleContainer 槽位注入中文译名 (vibe.label) 与说明 (vibe.desc)，或导出/回灌术语表供批量翻译。",
+  "timeout_ms": 60000,
+  "input_limits": {
+    "image": 0,
+    "video": 0,
+    "audio": 0,
+    "text": 2
+  },
+  "parameters": {
+    "sync_mode": "auto_glossary",
+    "stem_fallback": "true"
+  },
+  "parameter_schemas": {
+    "sync_mode": {
+      "label": "翻译同步模式",
+      "control_type": "chips",
+      "options": ["auto_glossary", "export_catalog", "apply_catalog"],
+      "option_labels": {
+        "auto_glossary": "自动套用内置词典中文化",
+        "export_catalog": "导出全画布翻译术语表 (JSON+MD)",
+        "apply_catalog": "从上游术语表回灌译名"
+      }
+    },
+    "stem_fallback": {
+      "label": "未命中词典时启用词根自动拼译",
+      "control_type": "boolean"
+    }
+  }
+}

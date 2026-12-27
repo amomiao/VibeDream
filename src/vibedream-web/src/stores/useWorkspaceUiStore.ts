@@ -94,6 +94,7 @@ interface WorkspaceUiState {
   activeRibbonTab: RibbonTab;
   fileBackstageOpen: boolean;
   focusMode: boolean;
+  readOnlyMode: boolean;
   altKeytipsVisible: boolean;
   sidebarOpen: boolean;
   sidebarWidth: number;
@@ -121,6 +122,7 @@ interface WorkspaceUiState {
   setActiveRibbonTab: (tab: RibbonTab) => void;
   setFileBackstageOpen: (open: boolean) => void;
   toggleFocusMode: () => void;
+  toggleReadOnlyMode: () => void;
   setAltKeytipsVisible: (visible: boolean) => void;
   toggleAltKeytips: () => void;
   toggleSidebar: () => void;
@@ -172,6 +174,7 @@ export const useWorkspaceUiStore = create<WorkspaceUiState>((set, get) => ({
   activeRibbonTab: 'home',
   fileBackstageOpen: false,
   focusMode: false,
+  readOnlyMode: false,
   altKeytipsVisible: false,
   sidebarOpen: true,
   sidebarWidth: 268,
@@ -221,6 +224,7 @@ export const useWorkspaceUiStore = create<WorkspaceUiState>((set, get) => ({
   },
   setFileBackstageOpen: (fileBackstageOpen) => set({ fileBackstageOpen }),
   toggleFocusMode: () => set((s) => ({ focusMode: !s.focusMode })),
+  toggleReadOnlyMode: () => set((s) => ({ readOnlyMode: !s.readOnlyMode })),
   setAltKeytipsVisible: (altKeytipsVisible) => set({ altKeytipsVisible }),
   toggleAltKeytips: () => set((s) => ({ altKeytipsVisible: !s.altKeytipsVisible })),
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),

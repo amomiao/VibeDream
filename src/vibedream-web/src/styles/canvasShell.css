@@ -230,6 +230,41 @@ body {
   animation: vd-pulse-jump 1.3s ease-out forwards;
 }
 
+/* Ctrl+F 查找文本高亮（同时覆盖 <mark> 回退与 WebView2 原生 CSS Custom Highlight API） */
+.vd-find-mark {
+  background-color: #fde047;
+  color: #111827;
+  border-radius: 3px;
+  padding: 0 1px;
+  box-shadow: 0 0 0 1px rgba(202, 138, 4, 0.45);
+}
+
+.vd-find-mark-active {
+  background-color: #f59e0b;
+  color: #111827;
+  box-shadow: 0 0 0 1.5px rgba(217, 119, 6, 0.85);
+}
+
+::highlight(vd-find-match) {
+  background-color: #fde047;
+  color: #111827;
+}
+
+::highlight(vd-find-active) {
+  background-color: #f59e0b;
+  color: #111827;
+}
+
+.vd-node-find-match {
+  outline: 2px solid #eab308 !important;
+  box-shadow: 0 0 0 2px rgba(234, 179, 8, 0.35), var(--vd-shadow-node) !important;
+}
+
+.vd-node-find-active {
+  outline: 2.5px solid #f59e0b !important;
+  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.42), var(--vd-shadow-floating) !important;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

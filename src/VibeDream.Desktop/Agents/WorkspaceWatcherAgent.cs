@@ -46,19 +46,32 @@ public sealed class WorkspaceWatcherAgent : IDisposable {
         string full = Path.GetFullPath(e.FullPath);
         string fileName = Path.GetFileName(full);
 
-        // 忽略临时文件、运行时目录以及内部画布/清单文件，避免自身保存竞态覆盖前端新拖拽态
-        if (full.Contains("\\.runtime\\", StringComparison.OrdinalIgnoreCase)
+        // 1. 显式放行 CLI 实时进度文件与外部画布/清单变更（由 _selfWriteMap 防止自身保存自触发循环）
+        bool isCliProgress = string.Equals(fileName, "cli_progress.json", StringComparison.OrdinalIgnoreCase);
+        bool isTrackedWorkspaceFile = isCliProgress
             || full.Contains("\\canvases\\", StringComparison.OrdinalIgnoreCase)
-            || full.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)
-            || full.Contains(".tmp.", StringComparison.OrdinalIgnoreCase)
             || full.EndsWith(".vibedream", StringComparison.OrdinalIgnoreCase)
             || string.Equals(fileName, "manifest.json", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(fileName, "graph.json", StringComparison.OrdinalIgnoreCase)) {
+            || string.Equals(fileName, "graph.json", StringComparison.OrdinalIgnoreCase);
+
+        // 2. 忽略原子写入临时文件以及 .runtime/runs/ / .runtime/thumbs/ 等内部运行时缓存
+        if (full.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)
+            || full.Contains(".tmp.", StringComparison.OrdinalIgnoreCase)) {
+            return;
+        }
+
+        if (!isTrackedWorkspaceFile && full.Contains("\\.runtime\\", StringComparison.OrdinalIgnoreCase)) {
             return;
         }
 
         long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         if (_selfWriteMap.TryGetValue(full, out long expireAt) && now < expireAt) {
+            return;
+        }
+
+        // CLI 进度文件免防抖即时推送，避免丢失中间进度帧
+        if (isCliProgress) {
+            ExternalFileChangedEvt?.Invoke(full);
             return;
         }
 

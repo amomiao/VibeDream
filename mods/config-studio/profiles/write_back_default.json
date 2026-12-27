@@ -1,0 +1,40 @@
+{
+  "id": "write_back_default",
+  "name": "安全回写 · 导出至工作区输出目录",
+  "category": "forward",
+  "description": "执行候选序列化 → 重新解析 → 语义等价校验后安全导出至工作区输出目录，默认绝不改动只读源工程。",
+  "timeout_ms": 60000,
+  "input_limits": {
+    "image": 0,
+    "video": 0,
+    "audio": 0,
+    "text": 3
+  },
+  "parameters": {
+    "target_format": "json",
+    "write_mode": "workspace_out"
+  },
+  "parameter_schemas": {
+    "target_format": {
+      "label": "目标导出格式",
+      "control_type": "chips",
+      "options": ["json", "toml", "ini", "ir", "irt"],
+      "option_labels": {
+        "json": "JSON",
+        "toml": "TOML",
+        "ini": "INI",
+        "ir": "冷 IR (.ir)",
+        "irt": "模板 (.irt)"
+      }
+    },
+    "write_mode": {
+      "label": "落盘模式",
+      "control_type": "select",
+      "options": ["workspace_out", "preview_only"],
+      "option_labels": {
+        "workspace_out": "安全写出到工作区 .runtime/out",
+        "preview_only": "仅校验并预演（不落盘）"
+      }
+    }
+  }
+}

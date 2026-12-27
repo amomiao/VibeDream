@@ -1,0 +1,53 @@
+{
+  "id": "perf_sample_default",
+  "name": "实机跨帧性能与 0 报错门禁",
+  "category": "qa",
+  "description": "调用 vibe-unity sample-frames 与 console --errors-only 采集真实跨帧平均耗时、P95 与控制台报错，按阈值自动回写黑板 perf_passed。",
+  "timeout_ms": 120000,
+  "input_limits": {
+    "image": 0,
+    "video": 0,
+    "audio": 0,
+    "text": 1
+  },
+  "parameters": {
+    "sample_frames": "60",
+    "max_avg_frame_ms": "16.6",
+    "require_zero_console_errors": "true",
+    "execution_mode": "live_cli"
+  },
+  "parameter_schemas": {
+    "sample_frames": {
+      "label": "跨帧采样帧数",
+      "control_type": "range",
+      "min": 15,
+      "max": 240,
+      "step": 15,
+      "unit": "帧"
+    },
+    "max_avg_frame_ms": {
+      "label": "平均帧耗时红线",
+      "control_type": "range",
+      "min": 8.0,
+      "max": 33.3,
+      "step": 0.5,
+      "unit": "ms"
+    },
+    "require_zero_console_errors": {
+      "label": "强制控制台 0 报错",
+      "control_type": "boolean"
+    },
+    "execution_mode": {
+      "label": "检查模式",
+      "control_type": "chips",
+      "options": [
+        "live_cli",
+        "dry_run_check"
+      ],
+      "option_labels": {
+        "live_cli": "实机活体采样",
+        "dry_run_check": "离线配置干跑"
+      }
+    }
+  }
+}

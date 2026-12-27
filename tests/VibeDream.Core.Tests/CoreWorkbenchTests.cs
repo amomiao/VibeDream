@@ -39,7 +39,7 @@ public sealed class CoreWorkbenchTests {
         Assert.True(registry.TryGetMod("core", out ModManifest? core));
         Assert.NotNull(core);
         Assert.True(core!.IsCore);
-        Assert.Equal(22, core.Nodes.Count);
+        Assert.Equal(27, core.Nodes.Count);
         Assert.Equal(5, core.Nodes.Count(n => n.Category == "行为树/组合"));
         Assert.Equal(6, core.Nodes.Count(n => n.Category == "行为树/修饰"));
         Assert.Equal(3, core.Nodes.Count(n => n.Category == "行为树/叶子"));
@@ -52,9 +52,39 @@ public sealed class CoreWorkbenchTests {
         Assert.False(registry.TryGetMod("code-arch", out _));
         Assert.False(registry.TryGetMod("ai-fsm-bt", out _));
 
-        // Built-in templates
-        Assert.True(registry.TryGetTemplate("video-workflow", out _));
-        Assert.True(registry.TryGetTemplate("blank", out _));
+        // Built-in root templates/ and per-mod mods/<modId>/templates/
+        Assert.True(registry.TryGetTemplate("video-workflow", out TemplatePackManifest? videoTpl));
+        Assert.Equal("video-gen", videoTpl!.OwnerModId);
+        Assert.Contains("AI多媒体", videoTpl.Tags);
+
+        Assert.True(registry.TryGetTemplate("blank", out TemplatePackManifest? blankTpl));
+        Assert.Equal("core", blankTpl!.OwnerModId);
+        Assert.Contains("基础", blankTpl.Tags);
+
+        Assert.True(registry.TryGetTemplate("mod-authoring-workbench", out TemplatePackManifest? modAuthTpl));
+        Assert.Equal("core", modAuthTpl!.OwnerModId);
+        Assert.Contains("模组开发", modAuthTpl.Tags);
+
+        Assert.True(registry.TryGetTemplate("config-studio-workbench", out TemplatePackManifest? cfgTpl));
+        Assert.Equal("config-studio", cfgTpl!.OwnerModId);
+        Assert.Contains("配置工程", cfgTpl.Tags);
+
+        Assert.True(registry.TryGetTemplate("game-dev-spiral-slice", out TemplatePackManifest? gdTpl));
+        Assert.Equal("game-dev", gdTpl!.OwnerModId);
+        Assert.Contains("游戏开发", gdTpl.Tags);
+
+        foreach (string stackId in new[] {
+            "stack-wpf-webview2",
+            "stack-photino-blazor",
+            "stack-web-fullstack",
+            "stack-flutter-app",
+            "stack-unity-game"
+        }) {
+            Assert.True(registry.TryGetTemplate(stackId, out TemplatePackManifest? stackTpl));
+            Assert.Equal("core", stackTpl!.OwnerModId);
+            Assert.Equal("内置基础与技术栈", stackTpl.OwnerModName);
+            Assert.Contains("技术栈", stackTpl.Tags);
+        }
 
         // Project-level mod enablement isolation
         Assert.False(registry.TryGetPrototype("video-gen.ref_video", new[] { "core" }, out _));
@@ -400,8 +430,20 @@ public sealed class CoreWorkbenchTests {
             }
         };
 
+        CanvasGraphIR subCanvas = new() {
+            GraphId = "canvas_sub",
+            Nodes = new List<CanvasNodeIR> {
+                new() {
+                    NodeId = "sub_act",
+                    Title = "子树动作",
+                    PrimitiveKind = NodePrimitiveKind.BehaviorContainer,
+                    Behavior = new BehaviorSpecIR { ControlKind = BTControlKind.Action, OpName = "SubOk" }
+                }
+            }
+        };
+
         BehaviorTreeRunner runner = new();
-        List<BehaviorTraceStep> trace = runner.RunFromNode(graph, "root_seq");
+        List<BehaviorTraceStep> trace = runner.RunFromNode(graph, "root_seq", id => id == "canvas_sub" ? subCanvas : null);
 
         Assert.Equal(BTExecutionState.Success, graph.Nodes.Single(n => n.NodeId == "root_seq").ExecutionState);
         Assert.Equal(BTExecutionState.Success, graph.Nodes.Single(n => n.NodeId == "inv").ExecutionState);

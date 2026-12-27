@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using VibeDream.Core.IR;
 
@@ -22,7 +23,10 @@ public sealed class BehaviorTraceStep {
 public sealed class BehaviorTreeRunner {
     public const int MaxExecutionSteps = 64;
 
-    public List<BehaviorTraceStep> RunFromNode(CanvasGraphIR graph, string startNodeId) {
+    public List<BehaviorTraceStep> RunFromNode(
+        CanvasGraphIR graph,
+        string startNodeId,
+        Func<string, CanvasGraphIR?>? subTreeResolver = null) {
         List<BehaviorTraceStep> trace = new();
         Dictionary<string, CanvasNodeIR> nodeMap = graph.Nodes.ToDictionary(n => n.NodeId, StringComparer.Ordinal);
         if (!nodeMap.ContainsKey(startNodeId)) {
@@ -31,7 +35,11 @@ public sealed class BehaviorTreeRunner {
 
         int stepCounter = 0;
         HashSet<string> activeStack = new(StringComparer.Ordinal);
-        EvaluateRecursive(graph, nodeMap, startNodeId, trace, activeStack, ref stepCounter);
+        HashSet<string> activeSubTrees = new(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(graph.GraphId)) {
+            activeSubTrees.Add(graph.GraphId);
+        }
+        EvaluateRecursive(graph, nodeMap, startNodeId, trace, activeStack, activeSubTrees, subTreeResolver, ref stepCounter);
         return trace;
     }
 
@@ -41,6 +49,8 @@ public sealed class BehaviorTreeRunner {
         string nodeId,
         List<BehaviorTraceStep> trace,
         HashSet<string> activeStack,
+        HashSet<string> activeSubTrees,
+        Func<string, CanvasGraphIR?>? subTreeResolver,
         ref int stepCounter) {
         if (stepCounter >= MaxExecutionSteps) {
             return BTExecutionState.Aborted;
@@ -57,8 +67,28 @@ public sealed class BehaviorTreeRunner {
 
         try {
             stepCounter++;
-            BehaviorSpecIR spec = node.Behavior ?? new BehaviorSpecIR();
             List<CanvasEdgeIR> outEdges = GetOrderedOutgoingEdges(graph, nodeMap, node.NodeId);
+
+            if (node.PrimitiveKind == NodePrimitiveKind.HumanGateContainer) {
+                BTExecutionState gateState = PipelineDagRunner.EvaluateHumanGate(graph, node);
+                string gateDetail = gateState switch {
+                    BTExecutionState.Success => $"HumanGate ({node.HumanGate?.GateMode}) 放行 => Success",
+                    BTExecutionState.Running => "HumanGate 挂起等待人工审批 => Running",
+                    _ => $"HumanGate 已打回 ({node.HumanGate?.HumanFeedback}) => Failure"
+                };
+                RecordStep(node, BTControlKind.Condition, gateState, gateDetail, trace);
+                if (gateState is BTExecutionState.Success or BTExecutionState.Failure) {
+                    EdgeBranchKind taken = gateState == BTExecutionState.Success ? EdgeBranchKind.TrueBranch : EdgeBranchKind.FalseBranch;
+                    CanvasEdgeIR? next = outEdges.FirstOrDefault(e =>
+                        e.BranchKind == taken || (taken == EdgeBranchKind.TrueBranch && e.BranchKind == EdgeBranchKind.Default));
+                    if (next != null) {
+                        EvaluateRecursive(graph, nodeMap, next.TargetNodeId, trace, activeStack, activeSubTrees, subTreeResolver, ref stepCounter);
+                    }
+                }
+                return gateState;
+            }
+
+            BehaviorSpecIR spec = node.Behavior ?? new BehaviorSpecIR();
 
             BTExecutionState state;
             string detail;
@@ -77,7 +107,7 @@ public sealed class BehaviorTreeRunner {
                     state = BTExecutionState.Success;
                     int passed = 0;
                     foreach (CanvasEdgeIR edge in outEdges) {
-                        BTExecutionState childState = EvaluateRecursive(graph, nodeMap, edge.TargetNodeId, trace, activeStack, ref stepCounter);
+                        BTExecutionState childState = EvaluateRecursive(graph, nodeMap, edge.TargetNodeId, trace, activeStack, activeSubTrees, subTreeResolver, ref stepCounter);
                         if (childState == BTExecutionState.Failure || childState == BTExecutionState.Aborted) {
                             state = childState;
                             break;
@@ -109,7 +139,7 @@ public sealed class BehaviorTreeRunner {
                     int tried = 0;
                     foreach (CanvasEdgeIR edge in outEdges) {
                         tried++;
-                        BTExecutionState childState = EvaluateRecursive(graph, nodeMap, edge.TargetNodeId, trace, activeStack, ref stepCounter);
+                        BTExecutionState childState = EvaluateRecursive(graph, nodeMap, edge.TargetNodeId, trace, activeStack, activeSubTrees, subTreeResolver, ref stepCounter);
                         if (childState == BTExecutionState.Success || childState == BTExecutionState.Running) {
                             state = childState;
                             break;
@@ -131,7 +161,7 @@ public sealed class BehaviorTreeRunner {
                     int succCount = 0;
                     int failCount = 0;
                     foreach (CanvasEdgeIR edge in outEdges) {
-                        BTExecutionState childState = EvaluateRecursive(graph, nodeMap, edge.TargetNodeId, trace, activeStack, ref stepCounter);
+                        BTExecutionState childState = EvaluateRecursive(graph, nodeMap, edge.TargetNodeId, trace, activeStack, activeSubTrees, subTreeResolver, ref stepCounter);
                         if (childState == BTExecutionState.Success) succCount++;
                         else if (childState is BTExecutionState.Failure or BTExecutionState.Aborted) failCount++;
                     }
@@ -156,7 +186,7 @@ public sealed class BehaviorTreeRunner {
                 // ---------------- 修饰节点 (Decorator) ----------------
                 case BTControlKind.Inverter: {
                     if (outEdges.Count > 0) {
-                        BTExecutionState childState = EvaluateRecursive(graph, nodeMap, outEdges[0].TargetNodeId, trace, activeStack, ref stepCounter);
+                        BTExecutionState childState = EvaluateRecursive(graph, nodeMap, outEdges[0].TargetNodeId, trace, activeStack, activeSubTrees, subTreeResolver, ref stepCounter);
                         state = childState switch {
                             BTExecutionState.Success => BTExecutionState.Failure,
                             BTExecutionState.Failure => BTExecutionState.Success,
@@ -177,7 +207,7 @@ public sealed class BehaviorTreeRunner {
 
                 case BTControlKind.Succeeder: {
                     BTExecutionState childState = outEdges.Count > 0
-                        ? EvaluateRecursive(graph, nodeMap, outEdges[0].TargetNodeId, trace, activeStack, ref stepCounter)
+                        ? EvaluateRecursive(graph, nodeMap, outEdges[0].TargetNodeId, trace, activeStack, activeSubTrees, subTreeResolver, ref stepCounter)
                         : BTExecutionState.Success;
                     state = childState == BTExecutionState.Running ? BTExecutionState.Running : BTExecutionState.Success;
                     detail = $"Succeeder 包装({childState}) => {state}";
@@ -187,7 +217,7 @@ public sealed class BehaviorTreeRunner {
 
                 case BTControlKind.Failer: {
                     BTExecutionState childState = outEdges.Count > 0
-                        ? EvaluateRecursive(graph, nodeMap, outEdges[0].TargetNodeId, trace, activeStack, ref stepCounter)
+                        ? EvaluateRecursive(graph, nodeMap, outEdges[0].TargetNodeId, trace, activeStack, activeSubTrees, subTreeResolver, ref stepCounter)
                         : BTExecutionState.Failure;
                     state = childState == BTExecutionState.Running ? BTExecutionState.Running : BTExecutionState.Failure;
                     detail = $"Failer 包装({childState}) => {state}";
@@ -207,7 +237,7 @@ public sealed class BehaviorTreeRunner {
                     int executed = 0;
                     for (int i = 0; i < maxLoops && stepCounter < MaxExecutionSteps; i++) {
                         executed++;
-                        BTExecutionState childState = EvaluateRecursive(graph, nodeMap, outEdges[0].TargetNodeId, trace, activeStack, ref stepCounter);
+                        BTExecutionState childState = EvaluateRecursive(graph, nodeMap, outEdges[0].TargetNodeId, trace, activeStack, activeSubTrees, subTreeResolver, ref stepCounter);
                         if (childState is BTExecutionState.Failure or BTExecutionState.Aborted) {
                             state = childState;
                             break;
@@ -233,7 +263,7 @@ public sealed class BehaviorTreeRunner {
                     }
 
                     state = outEdges.Count > 0
-                        ? EvaluateRecursive(graph, nodeMap, outEdges[0].TargetNodeId, trace, activeStack, ref stepCounter)
+                        ? EvaluateRecursive(graph, nodeMap, outEdges[0].TargetNodeId, trace, activeStack, activeSubTrees, subTreeResolver, ref stepCounter)
                         : BTExecutionState.Success;
                     if (state == BTExecutionState.Success) {
                         graph.Blackboard[cdKey] = nowMs.ToString(CultureInfo.InvariantCulture);
@@ -252,10 +282,40 @@ public sealed class BehaviorTreeRunner {
                         return state;
                     }
 
+                    string toKey = $"_bt_to_{node.NodeId}";
+                    long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    long limitMs = (long)Math.Ceiling(spec.DurationSec * 1000.0);
+                    if (graph.Blackboard.TryGetValue(toKey, out string? startRaw)
+                        && long.TryParse(startRaw, out long startMs)
+                        && nowMs - startMs >= limitMs) {
+                        graph.Blackboard.Remove(toKey);
+                        state = BTExecutionState.Failure;
+                        detail = $"Timeout({spec.DurationSec:0.###}s) 已超时 ({nowMs - startMs}ms >= {limitMs}ms) => Failure";
+                        RecordStep(node, spec.ControlKind, state, detail, trace);
+                        return state;
+                    }
+
+                    if (!graph.Blackboard.ContainsKey(toKey)) {
+                        graph.Blackboard[toKey] = nowMs.ToString(CultureInfo.InvariantCulture);
+                    }
+
+                    Stopwatch sw = Stopwatch.StartNew();
                     state = outEdges.Count > 0
-                        ? EvaluateRecursive(graph, nodeMap, outEdges[0].TargetNodeId, trace, activeStack, ref stepCounter)
+                        ? EvaluateRecursive(graph, nodeMap, outEdges[0].TargetNodeId, trace, activeStack, activeSubTrees, subTreeResolver, ref stepCounter)
                         : BTExecutionState.Success;
-                    detail = $"Timeout({spec.DurationSec:0.##}s) 内完成 => {state}";
+                    sw.Stop();
+
+                    if (sw.Elapsed.TotalSeconds > spec.DurationSec) {
+                        graph.Blackboard.Remove(toKey);
+                        state = BTExecutionState.Failure;
+                        detail = $"Timeout({spec.DurationSec:0.###}s) 执行耗时 {sw.Elapsed.TotalSeconds:0.###}s 超时 => Failure";
+                    }
+                    else {
+                        if (state != BTExecutionState.Running) {
+                            graph.Blackboard.Remove(toKey);
+                        }
+                        detail = $"Timeout({spec.DurationSec:0.###}s) 内完成 ({sw.Elapsed.TotalMilliseconds:0.#}ms) => {state}";
+                    }
                     RecordStep(node, spec.ControlKind, state, detail, trace);
                     return state;
                 }
@@ -275,20 +335,55 @@ public sealed class BehaviorTreeRunner {
                         e.BranchKind == takenBranch
                         || (takenBranch == EdgeBranchKind.TrueBranch && e.BranchKind == EdgeBranchKind.Default));
                     if (branchEdge != null) {
-                        EvaluateRecursive(graph, nodeMap, branchEdge.TargetNodeId, trace, activeStack, ref stepCounter);
+                        EvaluateRecursive(graph, nodeMap, branchEdge.TargetNodeId, trace, activeStack, activeSubTrees, subTreeResolver, ref stepCounter);
                     }
 
                     return state;
                 }
 
                 case BTControlKind.SubTree: {
-                    bool hasTarget = !string.IsNullOrWhiteSpace(spec.SubTreeId);
-                    state = hasTarget ? BTExecutionState.Success : BTExecutionState.Failure;
-                    detail = hasTarget
-                        ? $"调用子树画布 [{spec.SubTreeId}] => Success"
-                        : "SubTree 未配置目标子画布 SubTreeId => Failure";
-                    RecordStep(node, spec.ControlKind, state, detail, trace);
-                    return state;
+                    if (string.IsNullOrWhiteSpace(spec.SubTreeId)) {
+                        state = BTExecutionState.Failure;
+                        detail = "SubTree 未配置目标子画布 SubTreeId => Failure";
+                        RecordStep(node, spec.ControlKind, state, detail, trace);
+                        return state;
+                    }
+
+                    if (!activeSubTrees.Add(spec.SubTreeId)) {
+                        state = BTExecutionState.Failure;
+                        detail = $"SubTree 检测到循环引用 [{spec.SubTreeId}] => Failure";
+                        RecordStep(node, spec.ControlKind, state, detail, trace);
+                        return state;
+                    }
+
+                    try {
+                        CanvasGraphIR? subGraph = subTreeResolver?.Invoke(spec.SubTreeId);
+                        if (subGraph == null) {
+                            state = BTExecutionState.Failure;
+                            detail = $"SubTree 未找到目标子画布 [{spec.SubTreeId}] => Failure";
+                            RecordStep(node, spec.ControlKind, state, detail, trace);
+                            return state;
+                        }
+
+                        CanvasNodeIR? entryNode = subGraph.Nodes.FirstOrDefault(n => n.PrimitiveKind == NodePrimitiveKind.BehaviorContainer);
+                        if (entryNode == null) {
+                            state = BTExecutionState.Failure;
+                            detail = $"SubTree 目标子画布 [{spec.SubTreeId}] 不含可执行行为节点 => Failure";
+                            RecordStep(node, spec.ControlKind, state, detail, trace);
+                            return state;
+                        }
+
+                        // 共享主图黑板，递归求值子树
+                        subGraph.Blackboard = graph.Blackboard;
+                        Dictionary<string, CanvasNodeIR> subMap = subGraph.Nodes.ToDictionary(n => n.NodeId, StringComparer.Ordinal);
+                        state = EvaluateRecursive(subGraph, subMap, entryNode.NodeId, trace, new HashSet<string>(StringComparer.Ordinal), activeSubTrees, subTreeResolver, ref stepCounter);
+                        detail = $"SubTree [{spec.SubTreeId}] 执行完成 => {state}";
+                        RecordStep(node, spec.ControlKind, state, detail, trace);
+                        return state;
+                    }
+                    finally {
+                        activeSubTrees.Remove(spec.SubTreeId);
+                    }
                 }
 
                 case BTControlKind.Action:
@@ -312,7 +407,7 @@ public sealed class BehaviorTreeRunner {
                     CanvasEdgeIR? nextEdge = outEdges.FirstOrDefault(e =>
                         e.BranchKind == EdgeBranchKind.TrueBranch || e.BranchKind == EdgeBranchKind.Default);
                     if (nextEdge != null) {
-                        EvaluateRecursive(graph, nodeMap, nextEdge.TargetNodeId, trace, activeStack, ref stepCounter);
+                        EvaluateRecursive(graph, nodeMap, nextEdge.TargetNodeId, trace, activeStack, activeSubTrees, subTreeResolver, ref stepCounter);
                     }
 
                     return state;

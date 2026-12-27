@@ -1,0 +1,62 @@
+{
+  "id": "unity_capture_1080p",
+  "name": "Unity 实机整帧抓拍 (世界+HUD)",
+  "category": "capture",
+  "description": "调用 vibe-unity 抓拍 ScreenSpaceCamera 完整合成帧与性能回执。",
+  "timeout_ms": 120000,
+  "input_limits": {
+    "image": 0,
+    "video": 0,
+    "audio": 0,
+    "text": 1
+  },
+  "parameters": {
+    "keyframe_preset": "opening_default",
+    "capture_mode": "world_and_hud",
+    "resolution": "1280x720"
+  },
+  "parameter_schemas": {
+    "keyframe_preset": {
+      "label": "验收关键帧场景",
+      "control_type": "select",
+      "options": [
+        "opening_default",
+        "build_drawer_open",
+        "tts_paused",
+        "combat_peak"
+      ],
+      "option_labels": {
+        "opening_default": "关键帧 1：开局默认态",
+        "build_drawer_open": "关键帧 2：建造抽屉展开态",
+        "tts_paused": "关键帧 3：TTS 战术暂停态",
+        "combat_peak": "关键帧 4：遭遇战高压混战态"
+      }
+    },
+    "capture_mode": {
+      "label": "抓拍通道",
+      "control_type": "chips",
+      "options": [
+        "world_and_hud",
+        "camera_only",
+        "with_profiler"
+      ],
+      "option_labels": {
+        "world_and_hud": "世界+HUD合成",
+        "camera_only": "仅主相机",
+        "with_profiler": "合成图+Profiler采样"
+      }
+    },
+    "resolution": {
+      "label": "输出分辨率",
+      "control_type": "chips",
+      "options": [
+        "1280x720",
+        "1920x1080"
+      ],
+      "option_labels": {
+        "1280x720": "1280×720",
+        "1920x1080": "1920×1080"
+      }
+    }
+  }
+}

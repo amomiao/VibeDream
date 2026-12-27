@@ -9,6 +9,22 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup Condition="Exists('F:\1_Project\0Module\ConfigIR\ConfigIR.csproj')">
     <ProjectReference Include="F:\1_Project\0Module\ConfigIR\ConfigIR.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="!Exists('F:\1_Project\0Module\ConfigIR\ConfigIR.csproj')">
+    <Reference Include="ConfigIR">
+      <HintPath>..\..\lib\ConfigIR\ConfigIR.dll</HintPath>
+    </Reference>
+    <Reference Include="AngleSharp" Condition="Exists('..\..\lib\ConfigIR\AngleSharp.dll')">
+      <HintPath>..\..\lib\ConfigIR\AngleSharp.dll</HintPath>
+    </Reference>
+    <Reference Include="AngleSharp.Css" Condition="Exists('..\..\lib\ConfigIR\AngleSharp.Css.dll')">
+      <HintPath>..\..\lib\ConfigIR\AngleSharp.Css.dll</HintPath>
+    </Reference>
   </ItemGroup>
 </Project>

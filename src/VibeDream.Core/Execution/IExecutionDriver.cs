@@ -61,6 +61,7 @@ public readonly struct ExecutionRunResult {
     public string Stderr { get; }
     public TailAttachmentIR? Tail { get; }
     public IReadOnlyDictionary<string, string>? BlackboardWrites { get; }
+    public string? GraphPatchPath { get; }
 
     public ExecutionRunResult(
         bool succeeded,
@@ -68,13 +69,15 @@ public readonly struct ExecutionRunResult {
         string stdout,
         string stderr,
         TailAttachmentIR? tail,
-        IReadOnlyDictionary<string, string>? blackboardWrites = null) {
+        IReadOnlyDictionary<string, string>? blackboardWrites = null,
+        string? graphPatchPath = null) {
         Succeeded = succeeded;
         ExitCode = exitCode;
         Stdout = stdout ?? string.Empty;
         Stderr = stderr ?? string.Empty;
         Tail = tail;
         BlackboardWrites = blackboardWrites;
+        GraphPatchPath = graphPatchPath;
     }
 }
 

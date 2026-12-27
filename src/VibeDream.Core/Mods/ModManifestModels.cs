@@ -11,6 +11,10 @@ public sealed class ModSlotPrototype {
     public List<string> AcceptTypes { get; set; } = new();
     public EdgeSemanticKind EdgeSemantic { get; set; } = EdgeSemanticKind.Normal;
     public string? DefaultValue { get; set; }
+    /// <summary> 可选微件渲染提示（如 "color"，将自动映射为 ConfigIR vibe.widget 标签） </summary>
+    public string? Widget { get; set; }
+    /// <summary> 可选扩展 ConfigIR 标签映射（如 vibe.group / vibe.unit 等） </summary>
+    public Dictionary<string, string> Tags { get; set; } = new(StringComparer.Ordinal);
 }
 
 /// <summary> 模组级本机环境配置项定义（声明在 mod.toml [[settings]]，由 GUI 模组管理页编辑并按机持久化） </summary>
@@ -123,15 +127,50 @@ public sealed class ModManifest {
     public List<NodePrototypeManifest> Nodes { get; set; } = new();
 }
 
-/// <summary> 模板整合包清单 (mods/templates/*.template.json) — 声明需要哪些模组与初始节点 </summary>
+/// <summary> 模板整合包清单 (mods/templates/*.template.json) — 声明需要哪些模组、初始节点与可选递归子画布 </summary>
 public sealed class TemplatePackManifest {
     public string TemplateId { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public string Category { get; set; } = "通用工作流";
+    /// <summary> 模板归属模组 ID（根 templates/ 下的基础与技术栈模板为 "core"） </summary>
+    public string OwnerModId { get; set; } = string.Empty;
+    /// <summary> 模板归属模组显示名（供前端分组页首展示） </summary>
+    public string OwnerModName { get; set; } = string.Empty;
+    /// <summary> 有限语义标签集合（基础 / 技术栈 / 模组开发 / 配置工程 / 游戏开发 / AI多媒体） </summary>
+    public List<string> Tags { get; set; } = new();
     public List<string> RequiredMods { get; set; } = new();
     public List<TemplateSeedNode> SeedNodes { get; set; } = new();
     public List<TemplateSeedEdge> SeedEdges { get; set; } = new();
+    /// <summary> 随模板一键垂直挂载的子画布列表（支持内联节点或按 mountTemplateId 引用子模板） </summary>
+    public List<TemplateSubCanvasManifest> SubCanvases { get; set; } = new();
+}
+
+/// <summary> 模板内置子画布定义（兼容 game-dev v4.0.0 模板契约） </summary>
+public sealed class TemplateSubCanvasManifest {
+    public string CanvasKey { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    /// <summary> 可选引用另一份模板 ID（当 seedNodes 为空时自动按该模板实例化） </summary>
+    public string? MountTemplateId { get; set; }
+    public List<TemplateSeedNode> SeedNodes { get; set; } = new();
+    public List<TemplateSeedEdge> SeedEdges { get; set; } = new();
+    public List<TemplateSubCanvasManifest> SubCanvases { get; set; } = new();
+}
+
+/// <summary> 模板种子节点对行为树参数的覆写项 </summary>
+public sealed class TemplateBehaviorOverride {
+    public BTControlKind? ControlKind { get; set; }
+    public string? IntentExpression { get; set; }
+    public string? BlackboardKey { get; set; }
+    public string? CompareOp { get; set; }
+    public string? CompareValue { get; set; }
+    public string? WriteBlackboardKey { get; set; }
+    public string? WriteBlackboardValue { get; set; }
+    public string? OpName { get; set; }
+    public string? SubTreeId { get; set; }
+    public double? DurationSec { get; set; }
+    public int? RepeatCount { get; set; }
 }
 
 public sealed class TemplateSeedNode {
@@ -140,7 +179,28 @@ public sealed class TemplateSeedNode {
     public string Title { get; set; } = string.Empty;
     public double X { get; set; }
     public double Y { get; set; }
+    public double? Width { get; set; }
+    public double? Height { get; set; }
     public string? TextContent { get; set; }
+    public string? FilePath { get; set; }
+    public string? TargetCanvasId { get; set; }
+    public HumanGateSpecIR? HumanGate { get; set; }
+    public GroupSpecIR? Group { get; set; }
+    public List<ChecklistItemIR>? Checklist { get; set; }
+    /// <summary> 可选覆盖模块槽位默认值（按 slotId 或槽位名称匹配） </summary>
+    public Dictionary<string, string>? SlotOverrides { get; set; }
+    /// <summary> 可选指定执行节点默认配置文件 ID </summary>
+    public string? ExecutionProfileId { get; set; }
+    /// <summary> 可选覆盖执行节点运行参数键值 </summary>
+    public Dictionary<string, string>? ExecutionParams { get; set; }
+    /// <summary> 可选覆盖执行节点脚本语言（Python / PowerShell / Batch / DotNet） </summary>
+    public ExecutionScriptKind? ExecutionScriptKind { get; set; }
+    /// <summary> 可选覆盖执行节点内联脚本源码 </summary>
+    public string? ExecutionScriptContent { get; set; }
+    /// <summary> 可选覆盖执行节点超时时间（毫秒） </summary>
+    public int? ExecutionTimeoutMs { get; set; }
+    /// <summary> 可选覆盖行为节点黑板条件、意图或写入动作 </summary>
+    public TemplateBehaviorOverride? BehaviorOverrides { get; set; }
 }
 
 public sealed class TemplateSeedEdge {

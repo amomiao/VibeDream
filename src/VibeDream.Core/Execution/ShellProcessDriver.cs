@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using VibeDream.Core.Helpers;
 using VibeDream.Core.IR;
+using VibeDream.Core.Workspace;
 
 namespace VibeDream.Core.Execution;
 
@@ -18,6 +19,20 @@ public sealed class ShellProcessDriver : IExecutionDriver {
     public const string ProgressLinePrefix = "VIBEDREAM_PROGRESS:";
     public const int DefaultTimeoutMs = 30_000;
     public const int MaxTimeoutMs = 7_200_000; // 2 小时（覆盖 >= 3_600_000 ms 长耗时视频生成）
+
+    private static readonly HashSet<string> BlockedModEnvVars = new(StringComparer.OrdinalIgnoreCase) {
+        "PATH",
+        "PYTHONPATH",
+        "PYTHONHOME",
+        "DOTNET_STARTUP_HOOKS",
+        "CORECLR_PROFILER",
+        "CORECLR_PROFILER_PATH",
+        "LD_PRELOAD",
+        "LD_LIBRARY_PATH",
+        "COMSPEC",
+        "PATHEXT",
+        "VIBEDREAM_PYTHON_EXE"
+    };
 
     public async Task<ExecutionRunResult> ExecuteAsync(
         CanvasNodeIR node,
@@ -62,10 +77,9 @@ public sealed class ShellProcessDriver : IExecutionDriver {
                 pyPath = resolvedExternalScript!;
             }
 
-            string pythonExe = ResolvePythonExecutable(payload);
+            string pythonExe = ResolvePythonExecutable();
             psi = new ProcessStartInfo {
                 FileName = pythonExe,
-                Arguments = $"-u \"{pyPath}\"",
                 WorkingDirectory = runWorkingDir,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -74,6 +88,8 @@ public sealed class ShellProcessDriver : IExecutionDriver {
                 StandardOutputEncoding = Encoding.UTF8,
                 StandardErrorEncoding = Encoding.UTF8
             };
+            psi.ArgumentList.Add("-u");
+            psi.ArgumentList.Add(pyPath);
         }
         else if (spec.ScriptKind == ExecutionScriptKind.DotNet) {
             psi = BuildDotNetProcessStartInfo(resolvedExternalScript, scriptText, runWorkingDir);
@@ -86,7 +102,6 @@ public sealed class ShellProcessDriver : IExecutionDriver {
 
             psi = new ProcessStartInfo {
                 FileName = "cmd.exe",
-                Arguments = $"/c \"{batPath}\"",
                 WorkingDirectory = runWorkingDir,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -95,6 +110,8 @@ public sealed class ShellProcessDriver : IExecutionDriver {
                 StandardOutputEncoding = gbk,
                 StandardErrorEncoding = gbk
             };
+            psi.ArgumentList.Add("/c");
+            psi.ArgumentList.Add(batPath);
         }
         else {
             string ps1Path = Path.Combine(runWorkingDir, "run_node.ps1");
@@ -108,7 +125,6 @@ public sealed class ShellProcessDriver : IExecutionDriver {
 
             psi = new ProcessStartInfo {
                 FileName = "powershell.exe",
-                Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{ps1Path}\"",
                 WorkingDirectory = runWorkingDir,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -117,6 +133,11 @@ public sealed class ShellProcessDriver : IExecutionDriver {
                 StandardOutputEncoding = Encoding.UTF8,
                 StandardErrorEncoding = Encoding.UTF8
             };
+            psi.ArgumentList.Add("-NoProfile");
+            psi.ArgumentList.Add("-ExecutionPolicy");
+            psi.ArgumentList.Add("Bypass");
+            psi.ArgumentList.Add("-File");
+            psi.ArgumentList.Add(ps1Path);
         }
 
         // 强制 Python 子进程无缓冲 UTF-8 实时输出，确保 VIBEDREAM_PROGRESS 零延迟到达前端
@@ -137,8 +158,10 @@ public sealed class ShellProcessDriver : IExecutionDriver {
 
         if (payload.ModEnvOverrides != null) {
             foreach (KeyValuePair<string, string> kv in payload.ModEnvOverrides) {
-                if (!string.IsNullOrWhiteSpace(kv.Key) && !string.IsNullOrWhiteSpace(kv.Value)) {
-                    psi.Environment[kv.Key] = kv.Value;
+                if (!string.IsNullOrWhiteSpace(kv.Key)
+                    && !string.IsNullOrWhiteSpace(kv.Value)
+                    && !BlockedModEnvVars.Contains(kv.Key.Trim())) {
+                    psi.Environment[kv.Key.Trim()] = kv.Value;
                 }
             }
         }
@@ -152,14 +175,19 @@ public sealed class ShellProcessDriver : IExecutionDriver {
         double? peakWddmSharedMb = null;
         double? peakTempC = null;
         bool observedVramCleaned = false;
-        string? observedProviderId = null;
         string? observedJobId = null;
         int? lastObservedStep = null;
         DateTimeOffset lastProgressAdvanceUtc = DateTimeOffset.UtcNow;
 
+        TaskCompletionSource<bool> stdoutEof = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<bool> stderrEof = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         using Process proc = new() { StartInfo = psi };
         proc.OutputDataReceived += (_, e) => {
-            if (e.Data == null) return;
+            if (e.Data == null) {
+                stdoutEof.TrySetResult(true);
+                return;
+            }
             stdoutSb.AppendLine(e.Data);
             onLogLine?.Invoke(e.Data);
             if (TryParseProgressLine(e.Data, node.NodeId, out ExecutionProgressEvent? prog) && prog != null) {
@@ -195,10 +223,12 @@ public sealed class ShellProcessDriver : IExecutionDriver {
             }
         };
         proc.ErrorDataReceived += (_, e) => {
-            if (e.Data != null) {
-                stderrSb.AppendLine(e.Data);
-                onLogLine?.Invoke("[ERR] " + e.Data);
+            if (e.Data == null) {
+                stderrEof.TrySetResult(true);
+                return;
             }
+            stderrSb.AppendLine(e.Data);
+            onLogLine?.Invoke("[ERR] " + e.Data);
         };
 
         if (!proc.Start()) {
@@ -220,6 +250,8 @@ public sealed class ShellProcessDriver : IExecutionDriver {
 
         try {
             await proc.WaitForExitAsync(linked.Token);
+            // 确保异步 stdout / stderr 回调排空（防止末尾日志或 VIBEDREAM_PROGRESS 丢失）
+            await Task.WhenAny(Task.WhenAll(stdoutEof.Task, stderrEof.Task), Task.Delay(2000));
         }
         catch (OperationCanceledException) {
             try { proc.Kill(entireProcessTree: true); } catch { }
@@ -240,15 +272,15 @@ public sealed class ShellProcessDriver : IExecutionDriver {
             WddmSharedMb = peakWddmSharedMb,
             PeakTempC = peakTempC,
             VramCleaned = observedVramCleaned ? true : null,
-            ProviderId = observedProviderId,
             JobId = observedJobId
         };
 
         Dictionary<string, string>? blackboardWrites = ReadBlackboardWritesFromOutput(outputDir);
+        string? graphPatchPath = ReadGraphPatchPathFromOutput(outputDir, runWorkingDir, payload.WorkspaceRoot, onLogLine);
         TailAttachmentIR? tail = ok
             ? BuildTailFromOutput(outputDir, payload.WorkspaceRoot, node, stdout, proc.ExitCode, autoReceipt)
             : null;
-        return new ExecutionRunResult(ok, proc.ExitCode, stdout, stderr, tail, blackboardWrites);
+        return new ExecutionRunResult(ok, proc.ExitCode, stdout, stderr, tail, blackboardWrites, graphPatchPath);
     }
 
     /// <summary> 解析 stdout 中的标准结构化进度行：VIBEDREAM_PROGRESS:{"percent":42,"stage":"sampling",...} </summary>
@@ -348,16 +380,8 @@ public sealed class ShellProcessDriver : IExecutionDriver {
             ? el.GetBoolean()
             : null;
 
-    private static string ResolvePythonExecutable(ExecutionInputPayload payload) {
-        if (payload.ModEnvOverrides != null
-            && payload.ModEnvOverrides.TryGetValue("VIBEDREAM_PYTHON_EXE", out string? envPy)
-            && !string.IsNullOrWhiteSpace(envPy)) {
-            string trimmed = envPy.Trim().Trim('"');
-            if (File.Exists(trimmed) || !trimmed.Contains(Path.DirectorySeparatorChar)) {
-                return trimmed;
-            }
-        }
-
+    private static string ResolvePythonExecutable() {
+        // 仅允许宿主环境级 VIBEDREAM_PYTHON_EXE 覆写，禁止模组/工作区注入任意可执行路径
         string? globalPy = Environment.GetEnvironmentVariable("VIBEDREAM_PYTHON_EXE");
         if (!string.IsNullOrWhiteSpace(globalPy)) {
             string trimmed = globalPy.Trim().Trim('"');
@@ -388,9 +412,8 @@ public sealed class ShellProcessDriver : IExecutionDriver {
             }
 
             if (resolvedExternalScript.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)) {
-                return new ProcessStartInfo {
+                ProcessStartInfo dllPsi = new() {
                     FileName = "dotnet",
-                    Arguments = $"\"{resolvedExternalScript}\"",
                     WorkingDirectory = runWorkingDir,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
@@ -399,12 +422,13 @@ public sealed class ShellProcessDriver : IExecutionDriver {
                     StandardOutputEncoding = Encoding.UTF8,
                     StandardErrorEncoding = Encoding.UTF8
                 };
+                dllPsi.ArgumentList.Add(resolvedExternalScript);
+                return dllPsi;
             }
 
             if (resolvedExternalScript.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)) {
-                return new ProcessStartInfo {
+                ProcessStartInfo csprojPsi = new() {
                     FileName = "dotnet",
-                    Arguments = $"run --project \"{resolvedExternalScript}\"",
                     WorkingDirectory = runWorkingDir,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
@@ -413,6 +437,10 @@ public sealed class ShellProcessDriver : IExecutionDriver {
                     StandardOutputEncoding = Encoding.UTF8,
                     StandardErrorEncoding = Encoding.UTF8
                 };
+                csprojPsi.ArgumentList.Add("run");
+                csprojPsi.ArgumentList.Add("--project");
+                csprojPsi.ArgumentList.Add(resolvedExternalScript);
+                return csprojPsi;
             }
         }
 
@@ -439,9 +467,8 @@ public sealed class ShellProcessDriver : IExecutionDriver {
             : scriptText;
         File.WriteAllText(programCs, code, new UTF8Encoding(false));
 
-        return new ProcessStartInfo {
+        ProcessStartInfo inlinePsi = new() {
             FileName = "dotnet",
-            Arguments = $"run --project \"{csprojPath}\" --nologo",
             WorkingDirectory = runWorkingDir,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -450,25 +477,42 @@ public sealed class ShellProcessDriver : IExecutionDriver {
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8
         };
+        inlinePsi.ArgumentList.Add("run");
+        inlinePsi.ArgumentList.Add("--project");
+        inlinePsi.ArgumentList.Add(csprojPath);
+        inlinePsi.ArgumentList.Add("--nologo");
+        return inlinePsi;
     }
 
     private static string? ResolveScriptPath(string scriptFilePath, string? modDir, string workspaceRoot) {
-        if (Path.IsPathRooted(scriptFilePath) && File.Exists(scriptFilePath)) {
-            return scriptFilePath;
+        if (Path.IsPathRooted(scriptFilePath)) {
+            string full = Path.GetFullPath(scriptFilePath);
+            bool inMod = !string.IsNullOrWhiteSpace(modDir) && FileHashWatchHelper.IsPathInsideRoot(modDir, full);
+            bool inWs = !string.IsNullOrWhiteSpace(workspaceRoot) && FileHashWatchHelper.IsPathInsideRoot(workspaceRoot, full);
+            if (!inMod && !inWs) {
+                throw new UnauthorizedAccessException($"拒绝执行工作区与模组目录外的外部脚本: {scriptFilePath}");
+            }
+
+            return File.Exists(full) ? full : null;
         }
 
         if (!string.IsNullOrWhiteSpace(modDir)) {
             string modCandidate = Path.GetFullPath(Path.Combine(modDir, scriptFilePath));
-            if (File.Exists(modCandidate)) {
+            if (FileHashWatchHelper.IsPathInsideRoot(modDir, modCandidate) && File.Exists(modCandidate)) {
                 return modCandidate;
             }
         }
 
         if (!string.IsNullOrWhiteSpace(workspaceRoot)) {
             string wsCandidate = Path.GetFullPath(Path.Combine(workspaceRoot, scriptFilePath));
-            if (File.Exists(wsCandidate)) {
+            if (FileHashWatchHelper.IsPathInsideRoot(workspaceRoot, wsCandidate) && File.Exists(wsCandidate)) {
                 return wsCandidate;
             }
+        }
+
+        // 若相对路径试图通过 .. 越界，同样明确拒绝
+        if (scriptFilePath.Contains("..", StringComparison.Ordinal)) {
+            throw new UnauthorizedAccessException($"拒绝执行越界相对脚本路径: {scriptFilePath}");
         }
 
         return null;
@@ -628,6 +672,48 @@ public sealed class ShellProcessDriver : IExecutionDriver {
                 };
             }
             return writes.Count > 0 ? writes : null;
+        }
+        catch {
+            return null;
+        }
+    }
+
+    private static string? ReadGraphPatchPathFromOutput(
+        string outputDir,
+        string runWorkingDir,
+        string workspaceRoot,
+        Action<string>? onLogLine) {
+        string manifestPath = Path.Combine(outputDir, "run_output.json");
+        if (!File.Exists(manifestPath)) return null;
+        try {
+            using JsonDocument doc = JsonDocument.Parse(VibeJsonDefaults.ReadTextUtf8(manifestPath));
+            JsonElement root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("graphPatchPath", out JsonElement gpEl)
+                || gpEl.ValueKind != JsonValueKind.String) {
+                return null;
+            }
+
+            string? rawPath = gpEl.GetString();
+            if (string.IsNullOrWhiteSpace(rawPath)) return null;
+
+            string candidate;
+            if (Path.IsPathRooted(rawPath)) {
+                candidate = Path.GetFullPath(rawPath);
+            }
+            else {
+                string outCandidate = Path.GetFullPath(Path.Combine(outputDir, rawPath));
+                string runCandidate = Path.GetFullPath(Path.Combine(runWorkingDir, rawPath));
+                string wsCandidate = Path.GetFullPath(Path.Combine(workspaceRoot, rawPath));
+                candidate = File.Exists(outCandidate) ? outCandidate : (File.Exists(runCandidate) ? runCandidate : wsCandidate);
+            }
+
+            if (!FileHashWatchHelper.IsPathInsideRoot(workspaceRoot, candidate)) {
+                onLogLine?.Invoke($"[警告] 忽略越界 graphPatchPath: {rawPath}");
+                return null;
+            }
+
+            return File.Exists(candidate) ? candidate : null;
         }
         catch {
             return null;

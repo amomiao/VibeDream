@@ -1,0 +1,37 @@
+{
+  "id": "template_default",
+  "name": "模板提炼 · 新建并物化配置类",
+  "category": "reverse",
+  "description": "从上游 Giant IR 提炼 .irt 模板与观察快照 Example.ir，保留「无默认值」语义并在画布幂等物化出可视化配置类模块节点。",
+  "timeout_ms": 90000,
+  "input_limits": {
+    "image": 0,
+    "video": 0,
+    "audio": 0,
+    "text": 3
+  },
+  "parameters": {
+    "template_mode": "create_new",
+    "materialize_modules": "true",
+    "expand_nested_objects": "true"
+  },
+  "parameter_schemas": {
+    "template_mode": {
+      "label": "模板生成模式",
+      "control_type": "chips",
+      "options": ["create_new", "refresh_preserve_defaults"],
+      "option_labels": {
+        "create_new": "新建模板（清空叶默认值）",
+        "refresh_preserve_defaults": "增量刷新（保留既有默认值与规则）"
+      }
+    },
+    "materialize_modules": {
+      "label": "自动在画布物化配置类模块",
+      "control_type": "boolean"
+    },
+    "expand_nested_objects": {
+      "label": "拆分嵌套子对象模块与连线",
+      "control_type": "boolean"
+    }
+  }
+}

@@ -174,6 +174,7 @@ public static class WebViewEnvironmentHelper {
             if (!string.IsNullOrWhiteSpace(rangeHeader)
                 && rangeHeader.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase)
                 && totalLen > 0) {
+                const long MaxRangeChunkBytes = 4L * 1024 * 1024; // 单次 Range 响应上限 4 MB，防止大视频 OOM
                 string spec = rangeHeader["bytes=".Length..].Split(',')[0].Trim();
                 string[] parts = spec.Split('-');
                 long start = 0;
@@ -182,6 +183,7 @@ public static class WebViewEnvironmentHelper {
                     if (!string.IsNullOrEmpty(parts[0]) && long.TryParse(parts[0], out long s)) start = Math.Clamp(s, 0, totalLen - 1);
                     if (!string.IsNullOrEmpty(parts[1]) && long.TryParse(parts[1], out long e)) end = Math.Clamp(e, start, totalLen - 1);
                 }
+                end = Math.Min(end, start + MaxRangeChunkBytes - 1);
                 long chunkLen = end - start + 1;
                 byte[] buf = new byte[chunkLen];
                 using (FileStream fsRange = File.OpenRead(servePath)) {

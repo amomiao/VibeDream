@@ -3,6 +3,7 @@ using System.Text.Json;
 using ConfigIR.Helpr;
 using VibeDream.Core.Helpers;
 using VibeDream.Core.IR;
+using VibeDream.Core.Workspace;
 
 namespace VibeDream.Core.Mods;
 
@@ -42,8 +43,20 @@ public sealed class ModRegistryController {
         _mods[coreMod.ModId] = coreMod;
 
         // 2. 扫描外部 mods 目录（通过 ConfigIR 原生 TommoAdapter 解析 mod.toml）
+        //    同时加载：
+        //    (a) 与 mods/ 同级的根 templates/ 目录（归属 core）
+        //    (b) 各模组目录下离散的 mods/<modId>/templates/ 目录（归属对应 modId）
+        //    (c) 向后兼容旧版 mods/templates/ 目录
         for (int i = 0; i < _searchRoots.Count; i++) {
             string root = _searchRoots[i];
+            string? parentDir = Path.GetDirectoryName(root);
+            if (!string.IsNullOrWhiteSpace(parentDir)) {
+                string siblingTemplatesDir = Path.Combine(parentDir, "templates");
+                if (Directory.Exists(siblingTemplatesDir)) {
+                    LoadTemplatesFromDir(siblingTemplatesDir, "core", "内置基础与技术栈");
+                }
+            }
+
             if (!Directory.Exists(root)) {
                 continue;
             }
@@ -52,7 +65,7 @@ public sealed class ModRegistryController {
             foreach (string subDir in Directory.GetDirectories(root)) {
                 string folderName = Path.GetFileName(subDir);
                 if (string.Equals(folderName, "templates", StringComparison.OrdinalIgnoreCase)) {
-                    LoadTemplatesFromDir(subDir);
+                    LoadTemplatesFromDir(subDir, null, null);
                     continue;
                 }
 
@@ -61,10 +74,16 @@ public sealed class ModRegistryController {
                     ModManifest? loaded = TryLoadModFromToml(tomlPath, subDir, sourceScope);
                     if (loaded != null && !string.IsNullOrWhiteSpace(loaded.ModId)) {
                         _mods[loaded.ModId] = loaded;
+                        string modTemplatesDir = Path.Combine(subDir, "templates");
+                        if (Directory.Exists(modTemplatesDir)) {
+                            LoadTemplatesFromDir(modTemplatesDir, loaded.ModId, loaded.Name);
+                        }
                     }
                 }
             }
         }
+
+        NormalizeTemplateMetadata();
     }
 
     /// <summary> 仅返回核心包 + 当前项目已启用模组所声明的全部节点原型 </summary>
@@ -128,87 +147,130 @@ public sealed class ModRegistryController {
 
     /// <summary>
     /// 从标准 .zip 模组包导入安装模组与配套模板（支持 game-dev-mod-v3.zip 结构：
-    /// 顶层包含 &lt;modId&gt;/mod.toml 与可选 templates/*.template.json，自动忽略 __pycache__ 与 .pyc）。
+    /// 顶层包含 &lt;modId&gt;/mod.toml 与可选 templates/*.template.json，自动忽略 __pycache__ 与 .pyc；
+    /// 先解压到临时暂存目录并执行 ZipSlip 与 Zip Bomb 限额校验，通过后原子落盘）。
     /// </summary>
-    public (List<string> InstalledMods, List<string> InstalledTemplates) InstallModZip(string zipPath, string targetModsDir) {
+    public (List<string> InstalledMods, List<string> InstalledTemplates) InstallModZip(
+        string zipPath,
+        string targetModsDir,
+        int maxEntries = FileHashWatchHelper.MaxZipEntryCount,
+        long maxSingleFileBytes = FileHashWatchHelper.MaxZipSingleFileBytes,
+        long maxTotalBytes = FileHashWatchHelper.MaxZipTotalBytes) {
         if (string.IsNullOrWhiteSpace(zipPath) || !File.Exists(zipPath)) {
             throw new FileNotFoundException($"未找到模组压缩包: {zipPath}");
         }
 
-        string destRoot = Path.GetFullPath(targetModsDir);
+        string destRoot = Path.GetFullPath(targetModsDir)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         Directory.CreateDirectory(destRoot);
 
         HashSet<string> installedMods = new(StringComparer.OrdinalIgnoreCase);
         HashSet<string> installedTemplates = new(StringComparer.OrdinalIgnoreCase);
+        string stagingRoot = Path.Combine(Path.GetTempPath(), $"vibedream_mod_stage_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(stagingRoot);
 
-        using ZipArchive archive = ZipFile.OpenRead(zipPath);
-        // 检测是否全部条目都包在同一个冗余外层目录下
-        List<string> nonEmptyEntries = archive.Entries
-            .Where(e => !string.IsNullOrEmpty(e.Name))
-            .Select(e => e.FullName.Replace('\\', '/').TrimStart('/'))
-            .Where(p => !string.IsNullOrWhiteSpace(p))
-            .ToList();
-
-        if (nonEmptyEntries.Count == 0) {
-            throw new InvalidOperationException("模组压缩包为空。");
-        }
-
-        // 检查是否存在直接的 mod.toml（根目录即为单模组）
-        bool rootHasModToml = nonEmptyEntries.Any(p => string.Equals(p, "mod.toml", StringComparison.OrdinalIgnoreCase));
-        string singleRootPrefix = string.Empty;
-        if (!rootHasModToml) {
-            List<string> topSegs = nonEmptyEntries
-                .Select(p => p.Split('/')[0])
-                .Distinct(StringComparer.OrdinalIgnoreCase)
+        try {
+            using ZipArchive archive = ZipFile.OpenRead(zipPath);
+            List<string> nonEmptyEntries = archive.Entries
+                .Where(e => !string.IsNullOrEmpty(e.Name))
+                .Select(e => e.FullName.Replace('\\', '/').TrimStart('/'))
+                .Where(p => !string.IsNullOrWhiteSpace(p))
                 .ToList();
-            if (topSegs.Count == 1
-                && !nonEmptyEntries.Any(p => string.Equals(p, $"{topSegs[0]}/mod.toml", StringComparison.OrdinalIgnoreCase))
-                && nonEmptyEntries.Any(p => p.EndsWith("/mod.toml", StringComparison.OrdinalIgnoreCase))) {
-                singleRootPrefix = topSegs[0] + "/";
+
+            if (nonEmptyEntries.Count == 0) {
+                throw new InvalidOperationException("模组压缩包为空。");
+            }
+
+            bool rootHasModToml = nonEmptyEntries.Any(p => string.Equals(p, "mod.toml", StringComparison.OrdinalIgnoreCase));
+            string singleRootPrefix = string.Empty;
+            if (!rootHasModToml) {
+                List<string> topSegs = nonEmptyEntries
+                    .Select(p => p.Split('/')[0])
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                if (topSegs.Count == 1
+                    && !nonEmptyEntries.Any(p => string.Equals(p, $"{topSegs[0]}/mod.toml", StringComparison.OrdinalIgnoreCase))
+                    && nonEmptyEntries.Any(p => p.EndsWith("/mod.toml", StringComparison.OrdinalIgnoreCase))) {
+                    singleRootPrefix = topSegs[0] + "/";
+                }
+            }
+
+            string rawName = Path.GetFileNameWithoutExtension(zipPath);
+            string fallbackModFolder = string.IsNullOrWhiteSpace(rawName)
+                ? "mod"
+                : string.Concat(rawName.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+
+            int entryCount = 0;
+            long cumulativeBytes = 0;
+            List<string> stagedRelPaths = new();
+
+            foreach (ZipArchiveEntry entry in archive.Entries) {
+                if (string.IsNullOrEmpty(entry.Name)) continue;
+                string rel = entry.FullName.Replace('\\', '/').TrimStart('/');
+                if (!string.IsNullOrEmpty(singleRootPrefix) && rel.StartsWith(singleRootPrefix, StringComparison.OrdinalIgnoreCase)) {
+                    rel = rel[singleRootPrefix.Length..];
+                }
+
+                if (string.IsNullOrWhiteSpace(rel)
+                    || rel.Contains("/__pycache__/", StringComparison.OrdinalIgnoreCase)
+                    || rel.StartsWith("__pycache__/", StringComparison.OrdinalIgnoreCase)
+                    || rel.EndsWith(".pyc", StringComparison.OrdinalIgnoreCase)
+                    || rel.StartsWith("__MACOSX/", StringComparison.OrdinalIgnoreCase)) {
+                    continue;
+                }
+
+                entryCount++;
+                if (entryCount > maxEntries) {
+                    throw new InvalidOperationException($"模组 ZIP 条目数超过安全上限 ({maxEntries})，已中止安装。");
+                }
+
+                string targetRel = rootHasModToml ? $"{fallbackModFolder}/{rel}" : rel;
+                string stagedFull = Path.GetFullPath(Path.Combine(stagingRoot, targetRel.Replace('/', Path.DirectorySeparatorChar)));
+                string finalFull = Path.GetFullPath(Path.Combine(destRoot, targetRel.Replace('/', Path.DirectorySeparatorChar)));
+                if (!FileHashWatchHelper.IsPathInsideRoot(stagingRoot, stagedFull)
+                    || !FileHashWatchHelper.IsPathInsideRoot(destRoot, finalFull)) {
+                    continue; // Zip-Slip 防护（兼容带尾部斜杠的 targetModsDir）
+                }
+
+                FileHashWatchHelper.ExtractZipEntryBounded(
+                    entry,
+                    stagedFull,
+                    ref cumulativeBytes,
+                    maxSingleFileBytes,
+                    maxTotalBytes);
+                stagedRelPaths.Add(targetRel);
+
+                string[] parts = targetRel.Split('/', StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length >= 2 && string.Equals(parts[1], "mod.toml", StringComparison.OrdinalIgnoreCase)) {
+                    installedMods.Add(parts[0]);
+                }
+                else if (parts.Length >= 2
+                    && string.Equals(parts[0], "templates", StringComparison.OrdinalIgnoreCase)
+                    && parts[^1].EndsWith(".template.json", StringComparison.OrdinalIgnoreCase)) {
+                    installedTemplates.Add(Path.GetFileNameWithoutExtension(parts[^1]).Replace(".template", string.Empty));
+                }
+                else if (parts.Length >= 3
+                    && string.Equals(parts[1], "templates", StringComparison.OrdinalIgnoreCase)
+                    && parts[^1].EndsWith(".template.json", StringComparison.OrdinalIgnoreCase)) {
+                    installedTemplates.Add(Path.GetFileNameWithoutExtension(parts[^1]).Replace(".template", string.Empty));
+                }
+            }
+
+            if (installedMods.Count == 0 && installedTemplates.Count == 0) {
+                throw new InvalidOperationException("压缩包内未检测到有效的 mod.toml 或 templates/*.template.json。");
+            }
+
+            foreach (string relPath in stagedRelPaths) {
+                string srcFile = Path.Combine(stagingRoot, relPath.Replace('/', Path.DirectorySeparatorChar));
+                string dstFile = Path.Combine(destRoot, relPath.Replace('/', Path.DirectorySeparatorChar));
+                Directory.CreateDirectory(Path.GetDirectoryName(dstFile)!);
+                File.Copy(srcFile, dstFile, overwrite: true);
             }
         }
-
-        string rawName = Path.GetFileNameWithoutExtension(zipPath);
-        string fallbackModFolder = string.IsNullOrWhiteSpace(rawName)
-            ? "mod"
-            : string.Concat(rawName.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
-        foreach (ZipArchiveEntry entry in archive.Entries) {
-            if (string.IsNullOrEmpty(entry.Name)) continue;
-            string rel = entry.FullName.Replace('\\', '/').TrimStart('/');
-            if (!string.IsNullOrEmpty(singleRootPrefix) && rel.StartsWith(singleRootPrefix, StringComparison.OrdinalIgnoreCase)) {
-                rel = rel[singleRootPrefix.Length..];
+        finally {
+            if (Directory.Exists(stagingRoot)) {
+                try { Directory.Delete(stagingRoot, recursive: true); } catch { }
             }
-
-            if (string.IsNullOrWhiteSpace(rel)
-                || rel.Contains("/__pycache__/", StringComparison.OrdinalIgnoreCase)
-                || rel.StartsWith("__pycache__/", StringComparison.OrdinalIgnoreCase)
-                || rel.EndsWith(".pyc", StringComparison.OrdinalIgnoreCase)
-                || rel.StartsWith("__MACOSX/", StringComparison.OrdinalIgnoreCase)) {
-                continue;
-            }
-
-            string targetRel = rootHasModToml ? $"{fallbackModFolder}/{rel}" : rel;
-            string fullDest = Path.GetFullPath(Path.Combine(destRoot, targetRel.Replace('/', Path.DirectorySeparatorChar)));
-            if (!fullDest.StartsWith(destRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) {
-                continue; // Zip-Slip 防护
-            }
-
-            Directory.CreateDirectory(Path.GetDirectoryName(fullDest)!);
-            entry.ExtractToFile(fullDest, overwrite: true);
-
-            string[] parts = targetRel.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length >= 2 && string.Equals(parts[1], "mod.toml", StringComparison.OrdinalIgnoreCase)) {
-                installedMods.Add(parts[0]);
-            }
-            else if (parts.Length >= 2
-                && string.Equals(parts[0], "templates", StringComparison.OrdinalIgnoreCase)
-                && parts[^1].EndsWith(".template.json", StringComparison.OrdinalIgnoreCase)) {
-                installedTemplates.Add(Path.GetFileNameWithoutExtension(parts[^1]).Replace(".template", string.Empty));
-            }
-        }
-
-        if (installedMods.Count == 0 && installedTemplates.Count == 0) {
-            throw new InvalidOperationException("压缩包内未检测到有效的 mod.toml 或 templates/*.template.json。");
         }
 
         if (!_searchRoots.Any(r => string.Equals(r, destRoot, StringComparison.OrdinalIgnoreCase))) {
@@ -219,12 +281,20 @@ public sealed class ModRegistryController {
         return (installedMods.ToList(), installedTemplates.ToList());
     }
 
-    private void LoadTemplatesFromDir(string dir) {
+    private void LoadTemplatesFromDir(string dir, string? defaultOwnerModId, string? defaultOwnerModName) {
         foreach (string file in Directory.GetFiles(dir, "*.template.json")) {
             try {
                 string json = VibeJsonDefaults.ReadTextUtf8(file);
                 TemplatePackManifest? tpl = VibeJsonDefaults.Deserialize<TemplatePackManifest>(json);
                 if (tpl != null && !string.IsNullOrWhiteSpace(tpl.TemplateId)) {
+                    if (string.IsNullOrWhiteSpace(tpl.OwnerModId) && !string.IsNullOrWhiteSpace(defaultOwnerModId)) {
+                        tpl.OwnerModId = defaultOwnerModId;
+                    }
+
+                    if (string.IsNullOrWhiteSpace(tpl.OwnerModName) && !string.IsNullOrWhiteSpace(defaultOwnerModName)) {
+                        tpl.OwnerModName = defaultOwnerModName;
+                    }
+
                     _templates[tpl.TemplateId] = tpl;
                 }
                 else {
@@ -235,6 +305,51 @@ public sealed class ModRegistryController {
                 RecordIssue(file, "template", $"模板解析失败：{ex.Message}");
             }
         }
+    }
+
+    private void NormalizeTemplateMetadata() {
+        foreach (TemplatePackManifest tpl in _templates.Values) {
+            if (string.IsNullOrWhiteSpace(tpl.OwnerModId)) {
+                string? nonCoreReq = tpl.RequiredMods.FirstOrDefault(
+                    m => !string.IsNullOrWhiteSpace(m) && !string.Equals(m, "core", StringComparison.OrdinalIgnoreCase));
+                tpl.OwnerModId = !string.IsNullOrWhiteSpace(nonCoreReq) ? nonCoreReq : "core";
+            }
+
+            if (string.Equals(tpl.OwnerModId, "core", StringComparison.OrdinalIgnoreCase)) {
+                tpl.OwnerModId = "core";
+                tpl.OwnerModName = "内置基础与技术栈";
+            }
+            else if (string.IsNullOrWhiteSpace(tpl.OwnerModName)) {
+                tpl.OwnerModName = _mods.TryGetValue(tpl.OwnerModId, out ModManifest? ownerMod) && !string.IsNullOrWhiteSpace(ownerMod.Name)
+                    ? ownerMod.Name
+                    : tpl.OwnerModId;
+            }
+
+            if (tpl.Tags.Count == 0) {
+                tpl.Tags = InferDefaultTemplateTags(tpl);
+            }
+        }
+    }
+
+    private static List<string> InferDefaultTemplateTags(TemplatePackManifest tpl) {
+        string combined = $"{tpl.OwnerModId} {tpl.Category} {tpl.TemplateId} {tpl.Name}".ToLowerInvariant();
+        if (combined.Contains("config-studio") || combined.Contains("配置")) {
+            return new List<string> { "配置工程" };
+        }
+        if (combined.Contains("game-dev") || combined.Contains("游戏")) {
+            return new List<string> { "游戏开发" };
+        }
+        if (combined.Contains("video-gen") || combined.Contains("ai多媒体") || combined.Contains("视频") || combined.Contains("多媒体")) {
+            return new List<string> { "AI多媒体" };
+        }
+        if (combined.Contains("mod-authoring") || combined.Contains("模组开发")) {
+            return new List<string> { "模组开发" };
+        }
+        if (combined.Contains("stack-") || combined.Contains("技术栈")) {
+            return new List<string> { "技术栈" };
+        }
+
+        return new List<string> { "基础" };
     }
 
     private ModManifest? TryLoadModFromToml(string tomlPath, string modDir, string sourceScope) {
@@ -403,6 +518,22 @@ public sealed class ModRegistryController {
                     edgeSem = EdgeSemanticKind.Normal;
                 }
 
+                Dictionary<string, string> slotTags = new(StringComparer.Ordinal);
+                ConfigIR.IR.Node? tagsNode = FindChild(sObj, "tags");
+                if (tagsNode?.Children != null) {
+                    for (int t = 0; t < tagsNode.Children.Length; t++) {
+                        ConfigIR.IR.Node tChild = tagsNode.Children[t];
+                        if (!string.IsNullOrWhiteSpace(tChild.Key) && tChild.HasValue && tChild.Value != null) {
+                            slotTags[tChild.Key] = tChild.Value;
+                        }
+                    }
+                }
+
+                string? widget = GetScalar(sObj, "widget");
+                if (string.IsNullOrWhiteSpace(widget) && slotTags.TryGetValue(ConfigIRModuleBridge.TagWidget, out string? tagWidget)) {
+                    widget = tagWidget;
+                }
+
                 proto.Slots.Add(new ModSlotPrototype {
                     SlotId = GetScalar(sObj, "id") ?? $"slot_{i + 1}",
                     Name = GetScalar(sObj, "name") ?? $"参数 {i + 1}",
@@ -410,7 +541,9 @@ public sealed class ModRegistryController {
                     DataType = GetScalar(sObj, "data_type") ?? "String",
                     AcceptTypes = GetStringArray(sObj, "accept_types"),
                     EdgeSemantic = edgeSem,
-                    DefaultValue = GetScalar(sObj, "default_value")
+                    DefaultValue = GetScalar(sObj, "default_value"),
+                    Widget = widget,
+                    Tags = slotTags
                 });
             }
         }
@@ -724,6 +857,18 @@ public sealed class ModRegistryController {
                     AutoMatchExtensions = new List<string> { ".mp3", ".wav", ".ogg", ".flac", ".m4a" }
                 },
                 new() {
+                    PrototypeId = "core.file.folder",
+                    ModId = "core",
+                    DisplayName = "目录 / 工程根",
+                    Description = "绑定本地目录或工程根目录并向执行节点透传目录路径",
+                    Category = "文件节点",
+                    Extends = NodePrimitiveKind.FileContainer,
+                    FlowMode = FlowParadigmKind.PipelineDag,
+                    PortDirection = PortDirection.OutputOnly,
+                    AccentColor = "#F59E0B",
+                    AllowTailAttachment = false
+                },
+                new() {
                     PrototypeId = "core.execution",
                     ModId = "core",
                     DisplayName = "执行节点",
@@ -751,6 +896,54 @@ public sealed class ModRegistryController {
                     PortDirection = PortDirection.InputOutput,
                     AccentColor = "#06B6D4",
                     Expandable = true
+                },
+                new() {
+                    PrototypeId = "core.human_gate",
+                    ModId = "core",
+                    DisplayName = "人机审批门禁",
+                    Description = "支持暂停等待人工通过/打回批注并写回黑板，或一键切换无人值守自动放行",
+                    Category = "协同与门禁",
+                    Extends = NodePrimitiveKind.HumanGateContainer,
+                    FlowMode = FlowParadigmKind.PipelineDag,
+                    PortDirection = PortDirection.InputOutput,
+                    AccentColor = "#F43F5E",
+                    AllowTailAttachment = false
+                },
+                new() {
+                    PrototypeId = "core.group",
+                    ModId = "core",
+                    DisplayName = "视觉分组框",
+                    Description = "阶段泳道与视觉分区容器，支持整体拖拽并让 explain 按阶段分章导出",
+                    Category = "结构与架构",
+                    Extends = NodePrimitiveKind.GroupContainer,
+                    FlowMode = FlowParadigmKind.None,
+                    PortDirection = PortDirection.None,
+                    AccentColor = "#64748B",
+                    AllowTailAttachment = false
+                },
+                new() {
+                    PrototypeId = "core.checklist",
+                    ModId = "core",
+                    DisplayName = "核查清单",
+                    Description = "结构化验收/核查清单（实测/模拟/未验/失败），支持逐条批注与一键导出 Markdown",
+                    Category = "协同与门禁",
+                    Extends = NodePrimitiveKind.ChecklistContainer,
+                    FlowMode = FlowParadigmKind.None,
+                    PortDirection = PortDirection.InputOutput,
+                    AccentColor = "#10B981",
+                    AllowTailAttachment = false
+                },
+                new() {
+                    PrototypeId = "core.canvas_portal",
+                    ModId = "core",
+                    DisplayName = "子画布传送门",
+                    Description = "在主画布拓扑中显式指向目标子画布，支持双击钻入与 explain 路径提示",
+                    Category = "结构与架构",
+                    Extends = NodePrimitiveKind.CanvasPortalContainer,
+                    FlowMode = FlowParadigmKind.None,
+                    PortDirection = PortDirection.InputOutput,
+                    AccentColor = "#8B5CF6",
+                    AllowTailAttachment = false
                 },
                 new() {
                     PrototypeId = "core.behavior",

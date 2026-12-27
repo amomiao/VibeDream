@@ -262,10 +262,25 @@ export function FileBackstageView() {
                       onChange={(e) => setSelectedTemplate(e.target.value)}
                       className="w-full rounded-lg bg-surface-elevated border border-line-subtle px-3 py-1.5 text-ink-primary outline-none focus:border-brand"
                     >
-                      {allTemplates.map((tpl) => (
-                        <option key={tpl.templateId} value={tpl.templateId}>
-                          {tpl.name}
-                        </option>
+                      {Array.from(
+                        allTemplates.reduce((acc, tpl) => {
+                          const groupKey =
+                            tpl.ownerModId?.toLowerCase() === 'core'
+                              ? tpl.ownerModName || '内置基础与技术栈'
+                              : tpl.ownerModName || tpl.ownerModId || '内置基础与技术栈';
+                          const list = acc.get(groupKey) ?? [];
+                          list.push(tpl);
+                          acc.set(groupKey, list);
+                          return acc;
+                        }, new Map<string, typeof allTemplates>()),
+                      ).map(([groupLabel, items]) => (
+                        <optgroup key={groupLabel} label={groupLabel}>
+                          {items.map((tpl) => (
+                            <option key={tpl.templateId} value={tpl.templateId}>
+                              {tpl.name}
+                            </option>
+                          ))}
+                        </optgroup>
                       ))}
                     </select>
                   </div>

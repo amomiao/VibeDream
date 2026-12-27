@@ -106,7 +106,7 @@ export function FluentRibbon({
 
   // Ribbon「节点」页签多级下拉菜单（使用 fixed 定位避免被 Ribbon 横向滚动条裁切，带零间隙桥接与防抖）
   const [ribbonMenu, setRibbonMenu] = useState<{
-    kind: 'file' | 'behavior' | 'mod';
+    kind: 'file' | 'workflow' | 'behavior' | 'mod';
     left: number;
     top: number;
   } | null>(null);
@@ -132,7 +132,7 @@ export function FluentRibbon({
   };
 
   const toggleRibbonDropdown = (
-    kind: 'file' | 'behavior' | 'mod',
+    kind: 'file' | 'workflow' | 'behavior' | 'mod',
     e: React.MouseEvent<HTMLButtonElement>,
   ) => {
     if (ribbonMenu?.kind === kind) {
@@ -354,6 +354,22 @@ export function FluentRibbon({
                 <span className="whitespace-nowrap">文件节点</span>
                 <ChevronDown className="w-3.5 h-3.5 opacity-70" />
               </button>
+
+              {catalog.workflowProtos.length > 0 && (
+                <button
+                  type="button"
+                  onClick={(e) => toggleRibbonDropdown('workflow', e)}
+                  className={`shrink-0 rounded-lg border px-2.5 py-1.5 flex items-center gap-1.5 transition-colors ${
+                    ribbonMenu?.kind === 'workflow'
+                      ? 'border-brand bg-brand/15 text-brand font-semibold'
+                      : 'border-line-subtle bg-surface-panel text-ink-primary hover:border-brand'
+                  }`}
+                >
+                  <Package className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span className="whitespace-nowrap">编排与协同</span>
+                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                </button>
+              )}
             </RibbonGroup>
 
             <RibbonGroup title="行为树 (Momos)" compact={!isClassic}>
@@ -532,6 +548,26 @@ export function FluentRibbon({
                 <button
                   key={proto.prototypeId}
                   type="button"
+                  onClick={() => {
+                    onSpawnPrototype(proto.prototypeId);
+                    closeRibbonMenu();
+                  }}
+                  className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 hover:bg-surface-elevated text-left"
+                >
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: proto.accentColor }}
+                  />
+                  <span className="truncate">{proto.displayName}</span>
+                </button>
+              ))}
+
+            {ribbonMenu.kind === 'workflow' &&
+              catalog.workflowProtos.map((proto) => (
+                <button
+                  key={proto.prototypeId}
+                  type="button"
+                  title={proto.description}
                   onClick={() => {
                     onSpawnPrototype(proto.prototypeId);
                     closeRibbonMenu();

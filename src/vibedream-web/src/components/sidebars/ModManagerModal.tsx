@@ -9,6 +9,8 @@ import { useWorkspaceUiStore } from '@/stores/useWorkspaceUiStore';
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   FolderOpen,
   Layers,
   Package,
@@ -23,6 +25,37 @@ import { useEffect, useMemo, useState } from 'react';
 
 const DEFAULT_ENABLED_MODS: string[] = ['core'];
 const EMPTY_ISSUES: ModLoadIssue[] = [];
+const FINITE_TEMPLATE_TAGS = [
+  '基础',
+  '技术栈',
+  '模组开发',
+  '配置工程',
+  '游戏开发',
+  'AI多媒体',
+] as const;
+
+function resolveTemplateOwner(tpl: TemplatePackManifest): { id: string; name: string } {
+  const rawId = tpl.ownerModId?.trim();
+  const reqNonCore = tpl.requiredMods.find((m) => m && m.toLowerCase() !== 'core');
+  const id = rawId || reqNonCore || 'core';
+  if (id.toLowerCase() === 'core') {
+    return { id: 'core', name: tpl.ownerModName?.trim() || '内置基础与技术栈' };
+  }
+  return { id, name: tpl.ownerModName?.trim() || id };
+}
+
+function resolveTemplateTags(tpl: TemplatePackManifest): string[] {
+  if (tpl.tags && tpl.tags.length > 0) return tpl.tags;
+  const hay = `${tpl.ownerModId ?? ''} ${tpl.category} ${tpl.templateId} ${tpl.name}`.toLowerCase();
+  if (hay.includes('config-studio') || hay.includes('配置')) return ['配置工程'];
+  if (hay.includes('game-dev') || hay.includes('游戏')) return ['游戏开发'];
+  if (hay.includes('video-gen') || hay.includes('多媒体') || hay.includes('视频')) {
+    return ['AI多媒体'];
+  }
+  if (hay.includes('mod-authoring') || hay.includes('模组开发')) return ['模组开发'];
+  if (hay.includes('stack-') || hay.includes('技术栈')) return ['技术栈'];
+  return ['基础'];
+}
 
 type StatusFilter = 'all' | 'enabled' | 'disabled' | 'core' | 'error';
 type SortKey = 'name' | 'status' | 'nodeCount' | 'modified';
@@ -47,7 +80,10 @@ export function ModManagerModal() {
   const [tab, setTab] = useState<'mods' | 'settings' | 'templates'>(initialTab);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [tplCategoryFilter, setTplCategoryFilter] = useState<string>('all');
+  const [tplTagFilter, setTplTagFilter] = useState<string>('all');
+  const [collapsedTemplateGroups, setCollapsedTemplateGroups] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [sortBy, setSortBy] = useState<SortKey>('status');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [focusedModId, setFocusedModId] = useState<string | null>(null);
@@ -111,27 +147,59 @@ export function ModManagerModal() {
     });
   }, [allMods, enabledSet, q, sortBy, sortSnapshotEnabled, statusFilter]);
 
-  const templateCategories = useMemo(
-    () => Array.from(new Set(allTemplates.map((t) => t.category).filter(Boolean))),
-    [allTemplates],
-  );
-
   const filteredTemplates = useMemo(() => {
     const list = allTemplates.filter((tpl) => {
-      if (tplCategoryFilter !== 'all' && tpl.category !== tplCategoryFilter) return false;
+      const tags = resolveTemplateTags(tpl);
+      if (tplTagFilter !== 'all' && !tags.includes(tplTagFilter)) return false;
       if (!q) return true;
+      const owner = resolveTemplateOwner(tpl);
       return (
         tpl.name.toLowerCase().includes(q) ||
         tpl.templateId.toLowerCase().includes(q) ||
         tpl.category.toLowerCase().includes(q) ||
-        tpl.description.toLowerCase().includes(q)
+        tpl.description.toLowerCase().includes(q) ||
+        owner.name.toLowerCase().includes(q) ||
+        owner.id.toLowerCase().includes(q) ||
+        tags.some((t) => t.toLowerCase().includes(q))
       );
     });
     return [...list].sort((a, b) => {
       if (sortBy === 'nodeCount') return b.seedNodes.length - a.seedNodes.length;
       return a.name.localeCompare(b.name, 'zh-CN');
     });
-  }, [allTemplates, tplCategoryFilter, q, sortBy]);
+  }, [allTemplates, tplTagFilter, q, sortBy]);
+
+  const groupedTemplates = useMemo(() => {
+    const map = new Map<
+      string,
+      { modId: string; modName: string; items: TemplatePackManifest[] }
+    >();
+    for (const tpl of filteredTemplates) {
+      const owner = resolveTemplateOwner(tpl);
+      const matchedMod = allMods.find((m) => m.modId.toLowerCase() === owner.id.toLowerCase());
+      const displayName = owner.id === 'core' ? owner.name : (matchedMod?.name ?? owner.name);
+      const existing = map.get(owner.id);
+      if (existing) {
+        existing.items.push(tpl);
+      } else {
+        map.set(owner.id, { modId: owner.id, modName: displayName, items: [tpl] });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => {
+      if (a.modId === 'core' && b.modId !== 'core') return -1;
+      if (a.modId !== 'core' && b.modId === 'core') return 1;
+      return a.modName.localeCompare(b.modName, 'zh-CN');
+    });
+  }, [filteredTemplates, allMods]);
+
+  const toggleTemplateGroup = (modId: string) => {
+    setCollapsedTemplateGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(modId)) next.delete(modId);
+      else next.add(modId);
+      return next;
+    });
+  };
 
   if (!open) return null;
 
@@ -484,27 +552,27 @@ export function ModManagerModal() {
                 <div className="flex items-center gap-1 flex-wrap">
                   <button
                     type="button"
-                    onClick={() => setTplCategoryFilter('all')}
+                    onClick={() => setTplTagFilter('all')}
                     className={`px-2.5 py-1 rounded-full font-medium transition-colors ${
-                      tplCategoryFilter === 'all'
+                      tplTagFilter === 'all'
                         ? 'bg-brand text-white'
                         : 'bg-surface-elevated text-ink-secondary hover:text-ink-primary border border-line-subtle'
                     }`}
                   >
                     全部
                   </button>
-                  {templateCategories.map((cat) => (
+                  {FINITE_TEMPLATE_TAGS.map((tag) => (
                     <button
-                      key={cat}
+                      key={tag}
                       type="button"
-                      onClick={() => setTplCategoryFilter(cat)}
+                      onClick={() => setTplTagFilter(tag)}
                       className={`px-2.5 py-1 rounded-full font-medium transition-colors ${
-                        tplCategoryFilter === cat
+                        tplTagFilter === tag
                           ? 'bg-brand text-white'
                           : 'bg-surface-elevated text-ink-secondary hover:text-ink-primary border border-line-subtle'
                       }`}
                     >
-                      {cat}
+                      {tag}
                     </button>
                   ))}
                 </div>
@@ -520,62 +588,111 @@ export function ModManagerModal() {
                 </select>
               </div>
 
-              <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1">
-                {filteredTemplates.length === 0 ? (
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1">
+                {groupedTemplates.length === 0 ? (
                   <div className="py-12 text-center text-ink-muted">未找到匹配的整合包</div>
                 ) : (
-                  filteredTemplates.map((tpl) => {
-                    const missing = tpl.requiredMods.filter(
-                      (mid) => mid.toLowerCase() !== 'core' && !installedSet.has(mid.toLowerCase()),
-                    );
-                    const isFocused = focusedTemplate?.templateId === tpl.templateId;
+                  groupedTemplates.map((group) => {
+                    const isCollapsed = collapsedTemplateGroups.has(group.modId);
                     return (
-                      <div
-                        key={tpl.templateId}
-                        onClick={() => setFocusedTemplateId(tpl.templateId)}
-                        className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 cursor-pointer transition-colors ${
-                          isFocused
-                            ? 'border-brand bg-brand/10'
-                            : 'border-line-subtle bg-surface-elevated/60 hover:border-brand/50'
-                        }`}
+                      <section
+                        key={group.modId}
+                        className="rounded-xl border border-line-subtle bg-surface-panel/45 overflow-hidden"
                       >
-                        <div className="w-9 h-9 rounded-lg bg-brand/15 text-brand flex items-center justify-center shrink-0 border border-brand/20">
-                          <Layers className="w-4 h-4" />
-                        </div>
-
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-bold text-ink-primary truncate">{tpl.name}</span>
-                            <span className="px-1.5 py-0.2 rounded bg-surface-panel border border-line-subtle text-ink-muted text-[10px]">
-                              {tpl.category}
-                            </span>
-                            {missing.length > 0 && (
-                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-semibold">
-                                <AlertTriangle className="w-2.5 h-2.5" />缺 {missing.length} 个模组
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-2 text-ink-muted mt-0.5 truncate">
-                            <span>{tpl.seedNodes.length} 个预设节点</span>
-                            <span>·</span>
-                            <span>依赖 {tpl.requiredMods.length} 个模组</span>
-                            <span>·</span>
-                            <span className="truncate">{tpl.description}</span>
-                          </div>
-                        </div>
-
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleMountTemplate(tpl);
-                          }}
-                          className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-brand hover:bg-brand-hover px-3 py-1.5 text-white font-semibold"
+                          onClick={() => toggleTemplateGroup(group.modId)}
+                          className="w-full px-3 py-2 flex items-center justify-between gap-2 bg-surface-elevated/80 hover:bg-surface-elevated border-b border-line-subtle/70 text-left transition-colors"
                         >
-                          <Plus className="w-3.5 h-3.5" />
-                          挂载画布
+                          <div className="flex items-center gap-2 min-w-0">
+                            {isCollapsed ? (
+                              <ChevronRight className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                            ) : (
+                              <ChevronDown className="w-3.5 h-3.5 text-brand shrink-0" />
+                            )}
+                            <Package className="w-3.5 h-3.5 text-brand shrink-0" />
+                            <span className="font-bold text-ink-primary truncate">
+                              {group.modName}
+                            </span>
+                            <span className="font-mono text-[10px] text-ink-muted truncate">
+                              {group.modId}
+                            </span>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-full bg-surface-panel border border-line-subtle text-[10px] text-ink-secondary shrink-0">
+                            {group.items.length} 张画布
+                          </span>
                         </button>
-                      </div>
+
+                        {!isCollapsed && (
+                          <div className="p-2 space-y-1.5">
+                            {group.items.map((tpl) => {
+                              const missing = tpl.requiredMods.filter(
+                                (mid) =>
+                                  mid.toLowerCase() !== 'core' &&
+                                  !installedSet.has(mid.toLowerCase()),
+                              );
+                              const isFocused = focusedTemplate?.templateId === tpl.templateId;
+                              const tags = resolveTemplateTags(tpl);
+                              return (
+                                <div
+                                  key={tpl.templateId}
+                                  onClick={() => setFocusedTemplateId(tpl.templateId)}
+                                  className={`flex items-center gap-3 rounded-xl border px-3 py-2 cursor-pointer transition-colors ${
+                                    isFocused
+                                      ? 'border-brand bg-brand/10'
+                                      : 'border-line-subtle bg-surface-elevated/60 hover:border-brand/50'
+                                  }`}
+                                >
+                                  <div className="w-8 h-8 rounded-lg bg-brand/15 text-brand flex items-center justify-center shrink-0 border border-brand/20">
+                                    <Layers className="w-4 h-4" />
+                                  </div>
+
+                                  <div className="flex-1 min-w-0">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="font-bold text-ink-primary truncate">
+                                        {tpl.name}
+                                      </span>
+                                      {tags.map((tag) => (
+                                        <span
+                                          key={tag}
+                                          className="px-1.5 py-0.2 rounded bg-surface-panel border border-line-subtle text-ink-muted text-[10px]"
+                                        >
+                                          {tag}
+                                        </span>
+                                      ))}
+                                      {missing.length > 0 && (
+                                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-semibold">
+                                          <AlertTriangle className="w-2.5 h-2.5" />缺{' '}
+                                          {missing.length} 个模组
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center gap-2 text-ink-muted mt-0.5 truncate">
+                                      <span>{tpl.seedNodes.length} 个预设节点</span>
+                                      <span>·</span>
+                                      <span>依赖 {tpl.requiredMods.length} 个模组</span>
+                                      <span>·</span>
+                                      <span className="truncate">{tpl.description}</span>
+                                    </div>
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      void handleMountTemplate(tpl);
+                                    }}
+                                    className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-brand hover:bg-brand-hover px-3 py-1.5 text-white font-semibold"
+                                  >
+                                    <Plus className="w-3.5 h-3.5" />
+                                    挂载画布
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </section>
                     );
                   })
                 )}
@@ -596,7 +713,18 @@ export function ModManagerModal() {
                           {focusedTemplate.name}
                         </div>
                         <div className="font-mono text-ink-muted mt-0.5 text-[10px]">
-                          {focusedTemplate.templateId} · {focusedTemplate.category}
+                          {focusedTemplate.templateId} ·{' '}
+                          {resolveTemplateOwner(focusedTemplate).name}
+                        </div>
+                        <div className="flex items-center gap-1 flex-wrap mt-1">
+                          {resolveTemplateTags(focusedTemplate).map((tag) => (
+                            <span
+                              key={tag}
+                              className="px-1.5 py-0.2 rounded bg-surface-elevated border border-line-subtle text-ink-muted text-[10px]"
+                            >
+                              {tag}
+                            </span>
+                          ))}
                         </div>
                       </div>
                     </div>

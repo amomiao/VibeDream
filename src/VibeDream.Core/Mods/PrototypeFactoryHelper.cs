@@ -42,6 +42,7 @@ public static class PrototypeFactoryHelper {
             "core.file.video" => FileMediaSubKind.Video,
             "core.file.audio" => FileMediaSubKind.Audio,
             "core.file.text" => FileMediaSubKind.Text,
+            "core.file.folder" => FileMediaSubKind.Folder,
             _ => FileMediaSubKind.Generic
         };
 
@@ -50,10 +51,15 @@ public static class PrototypeFactoryHelper {
             NodePrimitiveKind.FileContainer when fileSubKind == FileMediaSubKind.Audio => (356.0, 160.0),
             NodePrimitiveKind.FileContainer when fileSubKind == FileMediaSubKind.Video => (356.0, 200.0),
             NodePrimitiveKind.FileContainer when fileSubKind == FileMediaSubKind.Image => (240.0, 200.0),
+            NodePrimitiveKind.FileContainer when fileSubKind == FileMediaSubKind.Folder => (300.0, 180.0),
             NodePrimitiveKind.FileContainer => (280.0, 200.0),
             NodePrimitiveKind.ExecutionContainer => (356.0, 200.0),
             NodePrimitiveKind.ModuleContainer => (280.0, 200.0),
             NodePrimitiveKind.BehaviorContainer => (256.0, 130.0),
+            NodePrimitiveKind.HumanGateContainer => (320.0, 210.0),
+            NodePrimitiveKind.GroupContainer => (560.0, 360.0),
+            NodePrimitiveKind.ChecklistContainer => (340.0, 250.0),
+            NodePrimitiveKind.CanvasPortalContainer => (280.0, 140.0),
             _ => (280.0, 200.0)
         };
 
@@ -89,6 +95,8 @@ public static class PrototypeFactoryHelper {
                 Name = s.Name,
                 DataType = s.DataType,
                 ValuePreview = s.DefaultValue,
+                Widget = s.Widget,
+                Tags = new Dictionary<string, string>(s.Tags, StringComparer.Ordinal),
                 AllowInput = allowIn,
                 AllowOutput = allowOut,
                 AcceptTypes = new List<string>(s.AcceptTypes),
@@ -112,6 +120,29 @@ public static class PrototypeFactoryHelper {
         else if (proto.Extends == NodePrimitiveKind.BehaviorContainer) {
             BTControlKind kind = proto.DefaultBehaviorKind ?? BTControlKind.Condition;
             node.Behavior = CreateDefaultBehaviorSpec(kind);
+        }
+        else if (proto.Extends == NodePrimitiveKind.HumanGateContainer) {
+            node.HumanGate = new HumanGateSpecIR {
+                GateMode = "pause_for_human",
+                ApprovalStatus = "pending",
+                WriteBlackboardKey = "human_gate_passed",
+                PromptSummary = "请审阅上游输出后选择「通过」或「打回」并可附带批注。"
+            };
+        }
+        else if (proto.Extends == NodePrimitiveKind.GroupContainer) {
+            node.Group = new GroupSpecIR {
+                FillColor = "rgba(56, 189, 248, 0.08)",
+                StageTag = "阶段分区"
+            };
+        }
+        else if (proto.Extends == NodePrimitiveKind.ChecklistContainer) {
+            node.Checklist = new List<ChecklistItemIR> {
+                new() { Id = "chk_1", Text = "核心功能主流程已亲验通过", Status = "todo", Note = string.Empty },
+                new() { Id = "chk_2", Text = "性能指标与 0 报错门禁达标", Status = "todo", Note = string.Empty }
+            };
+        }
+        else if (proto.Extends == NodePrimitiveKind.CanvasPortalContainer) {
+            node.TargetCanvasId = string.Empty;
         }
 
         return node;

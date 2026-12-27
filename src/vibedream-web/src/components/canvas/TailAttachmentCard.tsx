@@ -1,5 +1,6 @@
 import type { CanvasNodeIR, TailAttachmentIR } from '@/bridge/contractTypes';
 import { invokeHost, resolveLocalAssetUrl } from '@/bridge/ipcBridge';
+import { MarkdownRenderer } from '@/components/common/MarkdownRenderer';
 import { useGraphCanvasStore } from '@/stores/useGraphCanvasStore';
 import { useWorkspaceUiStore } from '@/stores/useWorkspaceUiStore';
 import {
@@ -439,6 +440,14 @@ export function TailAttachmentCard({
             {effPreview && (
               <div className="text-[10px] font-mono text-ink-muted truncate">{effPreview}</div>
             )}
+          </div>
+        ) : effKind === 'markdown' ? (
+          <div
+            onClick={() => setTailDetailNodeId(parentNode.nodeId)}
+            title="点击打开产物详情中窗口查看完整 Markdown"
+            className="max-h-40 overflow-y-auto bg-surface-elevated hover:border-brand border border-line-subtle rounded-md p-2 text-[10.5px] cursor-pointer transition-colors"
+          >
+            <MarkdownRenderer content={effPreview || '产物已就绪'} />
           </div>
         ) : (
           <div

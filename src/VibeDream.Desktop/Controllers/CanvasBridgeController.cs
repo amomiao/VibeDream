@@ -60,12 +60,15 @@ public sealed class CanvasBridgeController : IDisposable {
         _settingsAgent = settingsAgent;
         _archiveController = new WorkspaceArchiveController();
         _modRegistry = new ModRegistryController(
-            WebViewEnvironmentHelper.ResolveModsRootDir(),
-            settingsAgent.UserModsDir);
+            ModSearchPathResolver.ResolveSearchRoots(
+                WebViewEnvironmentHelper.ResolveModsRootDir(),
+                settingsAgent.UserModsDir));
         _dagRunner = new PipelineDagRunner(
             new ShellProcessDriver(),
             modId => _modRegistry.ResolveModRootDirectory(modId),
-            ResolveModRuntimeContext);
+            ResolveModRuntimeContext,
+            _modRegistry,
+            _archiveController);
         _btRunner = new BehaviorTreeRunner();
         _watcherAgent = new WorkspaceWatcherAgent();
         _watcherAgent.ExternalFileChangedEvt += OnExternalFileChanged;
@@ -397,6 +400,60 @@ public sealed class CanvasBridgeController : IDisposable {
                 return created;
             }
 
+            case "file.pickAndBindFolder": {
+                WorkspaceOpenResult ws = RequireActiveWorkspace();
+                string? nodeId = GetString(p, "nodeId");
+                string? initialPath = GetString(p, "initialPath");
+                string? picked = PickFolderDialog("选择本地目录 / 工程根目录绑定到节点", initialPath);
+                if (string.IsNullOrWhiteSpace(picked)) return null;
+
+                string fullDir = Path.GetFullPath(picked);
+                if (!Directory.Exists(fullDir)) {
+                    throw new DirectoryNotFoundException($"目录不存在: {fullDir}");
+                }
+
+                string[] topDirs = Directory.GetDirectories(fullDir);
+                string[] topFiles = Directory.GetFiles(fullDir);
+                int totalCount = topDirs.Length + topFiles.Length;
+                List<string> preview = topDirs.Select(d => Path.GetFileName(d) + "/")
+                    .Concat(topFiles.Select(Path.GetFileName))
+                    .Where(x => !string.IsNullOrWhiteSpace(x))
+                    .Take(8)
+                    .Select(x => x!)
+                    .ToList();
+
+                CanvasNodeIR? target = !string.IsNullOrWhiteSpace(nodeId)
+                    ? ws.Graph.Nodes.FirstOrDefault(n => n.NodeId == nodeId)
+                    : null;
+
+                if (target != null) {
+                    target.FilePath = fullDir;
+                    target.FileSubKind = FileMediaSubKind.Folder;
+                    target.FolderFileCount = totalCount;
+                    target.FolderEntriesPreview = preview;
+                    if (string.Equals(target.Title, "目录 / 工程根", StringComparison.Ordinal)) {
+                        target.Title = Path.GetFileName(fullDir);
+                    }
+                    target.UpdatedAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    PersistActiveWorkspace(ws);
+                    return target;
+                }
+
+                _modRegistry.TryGetPrototype("core.file.folder", ws.Manifest.EnabledMods, out NodePrototypeManifest? proto);
+                CanvasNodeIR created = PrototypeFactoryHelper.CreateNodeFromPrototype(
+                    proto!,
+                    GetDouble(p, "x", 160),
+                    GetDouble(p, "y", 160),
+                    Path.GetFileName(fullDir));
+                created.FilePath = fullDir;
+                created.FileSubKind = FileMediaSubKind.Folder;
+                created.FolderFileCount = totalCount;
+                created.FolderEntriesPreview = preview;
+                ws.Graph.Nodes.Add(created);
+                PersistActiveWorkspace(ws);
+                return created;
+            }
+
             case "file.pickAndBindNode": {
                 WorkspaceOpenResult ws = RequireActiveWorkspace();
                 string? nodeId = GetString(p, "nodeId");
@@ -452,9 +509,14 @@ public sealed class CanvasBridgeController : IDisposable {
                     return node;
                 }
 
+                string rootFull = Path.GetFullPath(ws.RootDir);
                 string absPath = Path.IsPathRooted(node.FilePath)
-                    ? node.FilePath
-                    : Path.GetFullPath(Path.Combine(ws.RootDir, node.FilePath.Replace('/', Path.DirectorySeparatorChar)));
+                    ? Path.GetFullPath(node.FilePath)
+                    : Path.GetFullPath(Path.Combine(rootFull, node.FilePath.Replace('/', Path.DirectorySeparatorChar)));
+                List<string> allowedRoots = CollectAllowedReadOnlyRoots(ws);
+                if (!FileHashWatchHelper.IsPathAllowedForRead(rootFull, allowedRoots, absPath)) {
+                    throw new UnauthorizedAccessException($"拒绝刷新未授权的外部文件: {node.FilePath}（请在工作区配置 allowedReadOnlyRoots 或绑定对应目录节点）");
+                }
                 if (!File.Exists(absPath)) {
                     throw new FileNotFoundException($"磁盘文件不存在: {node.FilePath}");
                 }
@@ -463,11 +525,116 @@ public sealed class CanvasBridgeController : IDisposable {
                 node.SourceFileHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
                 node.IsFileDirty = false;
                 if (node.FileSubKind is FileMediaSubKind.Text or FileMediaSubKind.Code) {
-                    node.TextContent = VibeJsonDefaults.ReadTextUtf8(absPath);
+                    string rawText = VibeJsonDefaults.ReadTextUtf8(absPath);
+                    node.TextContent = FileHashWatchHelper.ExtractContentSlice(rawText, node.ContentSliceAnchor);
                 }
                 node.UpdatedAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                 PersistActiveWorkspace(ws);
                 return node;
+            }
+
+            case "file.openExternal": {
+                WorkspaceOpenResult ws = RequireActiveWorkspace();
+                string? nodeId = GetString(p, "nodeId");
+                string? rawPath = GetString(p, "path");
+                int? line = null;
+                if (p.TryGetProperty("line", out JsonElement lineEl) && lineEl.TryGetInt32(out int lVal) && lVal > 0) {
+                    line = lVal;
+                }
+
+                if (!string.IsNullOrWhiteSpace(nodeId)) {
+                    CanvasNodeIR? node = ws.Graph.Nodes.FirstOrDefault(n => n.NodeId == nodeId);
+                    if (node != null) {
+                        if (!string.IsNullOrWhiteSpace(node.SourceRef)) {
+                            int colon = node.SourceRef.LastIndexOf(':');
+                            if (colon > 2 && int.TryParse(node.SourceRef[(colon + 1)..], out int parsedLine)) {
+                                rawPath ??= node.SourceRef[..colon];
+                                line ??= parsedLine;
+                            }
+                            else {
+                                rawPath ??= node.SourceRef;
+                            }
+                        }
+                        rawPath ??= node.FilePath;
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(rawPath)) {
+                    throw new InvalidOperationException("节点未绑定可外部打开的文件或源码引用。");
+                }
+
+                string rootFull = Path.GetFullPath(ws.RootDir);
+                string absPath = Path.IsPathRooted(rawPath)
+                    ? Path.GetFullPath(rawPath)
+                    : Path.GetFullPath(Path.Combine(rootFull, rawPath.Replace('/', Path.DirectorySeparatorChar)));
+                List<string> allowedRoots = CollectAllowedReadOnlyRoots(ws);
+                if (!FileHashWatchHelper.IsPathAllowedForRead(rootFull, allowedRoots, absPath)) {
+                    throw new UnauthorizedAccessException($"拒绝外部打开未授权路径: {rawPath}");
+                }
+                if (!File.Exists(absPath) && !Directory.Exists(absPath)) {
+                    throw new FileNotFoundException($"目标路径不存在: {absPath}");
+                }
+
+                string ext = Path.GetExtension(absPath).ToLowerInvariant();
+                if (line.HasValue && ext is not ".md" and not ".mdset") {
+                    try {
+                        ProcessStartInfo vsPsi = new("code") { UseShellExecute = false, CreateNoWindow = true };
+                        vsPsi.ArgumentList.Add("--goto");
+                        vsPsi.ArgumentList.Add($"{absPath}:{line.Value}");
+                        Process.Start(vsPsi);
+                        return new { opened = true, path = absPath, launcher = "vscode", line };
+                    }
+                    catch {
+                        // VS Code CLI not found, fall back to shell association
+                    }
+                }
+
+                Process.Start(new ProcessStartInfo { FileName = absPath, UseShellExecute = true });
+                return new { opened = true, path = absPath, launcher = "system" };
+            }
+
+            case "ws.addReadOnlyRoot": {
+                WorkspaceOpenResult ws = RequireActiveWorkspace();
+                string? dir = GetString(p, "root");
+                if (string.IsNullOrWhiteSpace(dir)) {
+                    dir = PickFolderDialog("选择授权只读外部目录（例如宿主工程或 .vibe/Corpus）");
+                }
+                if (string.IsNullOrWhiteSpace(dir)) return new { cancelled = true };
+                string full = Path.GetFullPath(dir);
+                if (!Directory.Exists(full)) throw new DirectoryNotFoundException($"目录不存在: {full}");
+                if (!ws.Manifest.AllowedReadOnlyRoots.Contains(full, StringComparer.OrdinalIgnoreCase)) {
+                    ws.Manifest.AllowedReadOnlyRoots.Add(full);
+                }
+                PersistActiveWorkspace(ws);
+                return new { cancelled = false, allowedReadOnlyRoots = ws.Manifest.AllowedReadOnlyRoots };
+            }
+
+            case "ws.removeReadOnlyRoot": {
+                WorkspaceOpenResult ws = RequireActiveWorkspace();
+                string dir = GetString(p, "root") ?? string.Empty;
+                ws.Manifest.AllowedReadOnlyRoots.RemoveAll(r => string.Equals(r, dir, StringComparison.OrdinalIgnoreCase));
+                PersistActiveWorkspace(ws);
+                return new { allowedReadOnlyRoots = ws.Manifest.AllowedReadOnlyRoots };
+            }
+
+            case "canvas.exportDocMarkdown": {
+                WorkspaceOpenResult ws = RequireActiveWorkspace();
+                string markdown = ExplainableContextHelper.BuildMermaidDocumentMarkdown(ws.Manifest, ws.Graph);
+                return new { markdown, title = ws.Manifest.Title };
+            }
+
+            case "canvas.autoLayout": {
+                WorkspaceOpenResult ws = RequireActiveWorkspace();
+                if (p.TryGetProperty("graph", out JsonElement graphEl)) {
+                    CanvasGraphIR? incoming = VibeJsonDefaults.Deserialize<CanvasGraphIR>(graphEl.GetRawText());
+                    if (incoming != null) ws.Graph = incoming;
+                }
+
+                string direction = GetString(p, "direction") ?? "LR";
+                bool respectGroups = !p.TryGetProperty("respectGroups", out JsonElement rgEl) || rgEl.ValueKind != JsonValueKind.False;
+                CanvasLayoutAndPatchHelper.AutoLayoutCanvas(ws.Graph, direction, respectGroups);
+                PersistActiveWorkspace(ws);
+                return new { ok = true, direction, respectGroups, graph = ws.Graph };
             }
 
             case "file.readJson": {
@@ -478,6 +645,9 @@ public sealed class CanvasBridgeController : IDisposable {
                 string absPath = Path.IsPathRooted(relPath)
                     ? Path.GetFullPath(relPath)
                     : Path.GetFullPath(Path.Combine(rootFull, relPath.Replace('/', Path.DirectorySeparatorChar)));
+                if (!FileHashWatchHelper.IsPathInsideRoot(rootFull, absPath)) {
+                    throw new UnauthorizedAccessException($"拒绝读取工作区外的 JSON 文件: {relPath}");
+                }
                 if (!File.Exists(absPath)) return null;
                 string raw = VibeJsonDefaults.ReadTextUtf8(absPath);
                 return JsonDocument.Parse(raw).RootElement.Clone();
@@ -667,10 +837,13 @@ public sealed class CanvasBridgeController : IDisposable {
                         ws.RootDir,
                         (nid, line) => BroadcastEvent("execLog", new { nodeId = nid, line }),
                         cts.Token,
-                        prog => BroadcastEvent("execProgress", prog));
+                        prog => BroadcastEvent("execProgress", prog),
+                        CollectAllowedReadOnlyRoots(ws),
+                        ws.Manifest);
 
+                    bool graphPatchApplied = res.Succeeded && !string.IsNullOrWhiteSpace(res.GraphPatchPath);
                     // 若执行期间前端触发了 ws.save 替换了 ws.Graph 引用，必须将执行结果合并回当前最新的 ws.Graph，杜绝结果丢失与回退到 running 态
-                    MergeExecutionResultsIntoLiveGraph(runGraph, ws.Graph, new[] { nodeId });
+                    MergeExecutionResultsIntoLiveGraph(runGraph, ws.Graph, new[] { nodeId }, graphPatchApplied);
                     PersistActiveWorkspace(ws);
                     return new {
                         succeeded = res.Succeeded,
@@ -679,6 +852,7 @@ public sealed class CanvasBridgeController : IDisposable {
                         stdout = res.Stdout,
                         stderr = res.Stderr,
                         tail = res.Tail,
+                        graphPatchApplied,
                         graph = ws.Graph
                     };
                 }
@@ -732,13 +906,17 @@ public sealed class CanvasBridgeController : IDisposable {
                         ws.RootDir,
                         (nid, line) => BroadcastEvent("execLog", new { nodeId = nid, line }),
                         dagCts.Token,
-                        prog => BroadcastEvent("execProgress", prog));
+                        prog => BroadcastEvent("execProgress", prog),
+                        CollectAllowedReadOnlyRoots(ws),
+                        ws.Manifest);
 
-                    MergeExecutionResultsIntoLiveGraph(runGraph, ws.Graph, runs.Select(r => r.NodeId));
+                    bool graphPatchApplied = runs.Any(r => r.Result.Succeeded && !string.IsNullOrWhiteSpace(r.Result.GraphPatchPath));
+                    MergeExecutionResultsIntoLiveGraph(runGraph, ws.Graph, runs.Select(r => r.NodeId), graphPatchApplied);
                     PersistActiveWorkspace(ws);
                     return new {
                         executedCount = runs.Count,
                         allSucceeded = runs.All(r => r.Result.Succeeded),
+                        graphPatchApplied,
                         graph = ws.Graph
                     };
                 }
@@ -757,7 +935,13 @@ public sealed class CanvasBridgeController : IDisposable {
                     if (incoming != null) ws.Graph = incoming;
                 }
 
-                List<BehaviorTraceStep> trace = _btRunner.RunFromNode(ws.Graph, nodeId);
+                List<BehaviorTraceStep> trace = _btRunner.RunFromNode(ws.Graph, nodeId, subId => {
+                    CanvasPageEntry? subEntry = WorkspaceArchiveController.FindCanvasById(ws.Manifest.Canvases, subId);
+                    if (subEntry == null) return null;
+                    string subPath = Path.GetFullPath(Path.Combine(ws.RootDir, subEntry.RelativePath.Replace('/', Path.DirectorySeparatorChar)));
+                    if (!FileHashWatchHelper.IsPathInsideRoot(ws.RootDir, subPath) || !File.Exists(subPath)) return null;
+                    return VibeJsonDefaults.Deserialize<CanvasGraphIR>(VibeJsonDefaults.ReadTextUtf8(subPath));
+                });
                 PersistActiveWorkspace(ws);
                 return new { trace, graph = ws.Graph };
             }
@@ -839,7 +1023,9 @@ public sealed class CanvasBridgeController : IDisposable {
                 }
 
                 if (Directory.Exists(targetDir)) {
-                    Process.Start(new ProcessStartInfo("explorer.exe", $"\"{targetDir}\"") { UseShellExecute = true });
+                    ProcessStartInfo psi = new("explorer.exe") { UseShellExecute = false };
+                    psi.ArgumentList.Add(targetDir);
+                    Process.Start(psi);
                 }
 
                 return new { opened = Directory.Exists(targetDir), path = targetDir };
@@ -903,11 +1089,18 @@ public sealed class CanvasBridgeController : IDisposable {
                 string abs = string.IsNullOrWhiteSpace(rel)
                     ? ws.RootDir
                     : Path.GetFullPath(Path.Combine(ws.RootDir, rel));
+                if (!FileHashWatchHelper.IsPathInsideRoot(ws.RootDir, abs)) {
+                    throw new UnauthorizedAccessException($"拒绝在资源管理器中定位工作区外路径: {rel}");
+                }
                 if (File.Exists(abs)) {
-                    Process.Start("explorer.exe", $"/select,\"{abs}\"");
+                    ProcessStartInfo psi = new("explorer.exe") { UseShellExecute = false };
+                    psi.ArgumentList.Add("/select," + abs);
+                    Process.Start(psi);
                 }
                 else if (Directory.Exists(abs)) {
-                    Process.Start("explorer.exe", $"\"{abs}\"");
+                    ProcessStartInfo psi = new("explorer.exe") { UseShellExecute = false };
+                    psi.ArgumentList.Add(abs);
+                    Process.Start(psi);
                 }
 
                 return new { revealed = abs };
@@ -953,6 +1146,37 @@ public sealed class CanvasBridgeController : IDisposable {
                 WorkspaceOpenResult reloaded = _archiveController.OpenWorkspace(ws.RootDir, ws.ActiveCanvasId);
                 ActivateWorkspace(reloaded);
                 return BuildWorkspacePayload(reloaded);
+            }
+
+            case "node.gateResolve": {
+                WorkspaceOpenResult ws = RequireActiveWorkspace();
+                string nodeId = GetString(p, "nodeId") ?? string.Empty;
+                CanvasNodeIR node = ws.Graph.Nodes.FirstOrDefault(n => n.NodeId == nodeId)
+                    ?? throw new InvalidOperationException($"未找到节点: {nodeId}");
+                node.HumanGate ??= new HumanGateSpecIR();
+
+                string? mode = GetString(p, "gateMode");
+                if (!string.IsNullOrWhiteSpace(mode)) node.HumanGate.GateMode = mode.Trim();
+                string? status = GetString(p, "approvalStatus");
+                if (!string.IsNullOrWhiteSpace(status)) node.HumanGate.ApprovalStatus = status.Trim();
+                if (p.TryGetProperty("humanFeedback", out JsonElement fbEl) && fbEl.ValueKind == JsonValueKind.String) {
+                    node.HumanGate.HumanFeedback = fbEl.GetString() ?? string.Empty;
+                }
+                string? bbKey = GetString(p, "writeBlackboardKey");
+                if (!string.IsNullOrWhiteSpace(bbKey)) node.HumanGate.WriteBlackboardKey = bbKey.Trim();
+
+                node.ExecutionState = PipelineDagRunner.EvaluateHumanGate(ws.Graph, node);
+                node.UpdatedAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                PersistActiveWorkspace(ws);
+                return new { node, blackboard = ws.Graph.Blackboard };
+            }
+
+            case "node.checklistExportMarkdown": {
+                WorkspaceOpenResult ws = RequireActiveWorkspace();
+                string nodeId = GetString(p, "nodeId") ?? string.Empty;
+                CanvasNodeIR node = ws.Graph.Nodes.FirstOrDefault(n => n.NodeId == nodeId)
+                    ?? throw new InvalidOperationException($"未找到节点: {nodeId}");
+                return new { markdown = ExplainableContextHelper.BuildChecklistMarkdown(node) };
             }
 
             case "node.syncPrototype": {
@@ -1047,7 +1271,8 @@ public sealed class CanvasBridgeController : IDisposable {
     private static void MergeExecutionResultsIntoLiveGraph(
         CanvasGraphIR sourceGraph,
         CanvasGraphIR liveGraph,
-        IEnumerable<string> executedNodeIds) {
+        IEnumerable<string> executedNodeIds,
+        bool mergePatchNodesAndEdges = false) {
         if (ReferenceEquals(sourceGraph, liveGraph)) return;
         if (sourceGraph.Blackboard != null) {
             liveGraph.Blackboard ??= new Dictionary<string, string>(StringComparer.Ordinal);
@@ -1057,19 +1282,45 @@ public sealed class CanvasBridgeController : IDisposable {
         }
         HashSet<string> idSet = new(executedNodeIds, StringComparer.Ordinal);
         foreach (CanvasNodeIR src in sourceGraph.Nodes) {
-            if (!idSet.Contains(src.NodeId)) continue;
-            CanvasNodeIR? dst = liveGraph.Nodes.FirstOrDefault(n => n.NodeId == src.NodeId);
-            if (dst == null) continue;
-            dst.ExecutionState = src.ExecutionState;
-            dst.TailAttachment = src.TailAttachment;
-            dst.TailHistory = src.TailHistory;
-            dst.ActiveTailIndex = src.ActiveTailIndex;
-            dst.UpdatedAtMs = src.UpdatedAtMs;
-            if (src.Execution != null) {
-                dst.Execution ??= new ExecutionSpecIR();
-                dst.Execution.LastStdout = src.Execution.LastStdout;
-                dst.Execution.LastStderr = src.Execution.LastStderr;
-                dst.Execution.LastExitCode = src.Execution.LastExitCode;
+            if (idSet.Contains(src.NodeId)) {
+                CanvasNodeIR? dst = liveGraph.Nodes.FirstOrDefault(n => n.NodeId == src.NodeId);
+                if (dst != null) {
+                    dst.ExecutionState = src.ExecutionState;
+                    dst.TailAttachment = src.TailAttachment;
+                    dst.TailHistory = src.TailHistory;
+                    dst.ActiveTailIndex = src.ActiveTailIndex;
+                    dst.UpdatedAtMs = src.UpdatedAtMs;
+                    if (src.Execution != null) {
+                        dst.Execution ??= new ExecutionSpecIR();
+                        dst.Execution.LastStdout = src.Execution.LastStdout;
+                        dst.Execution.LastStderr = src.Execution.LastStderr;
+                        dst.Execution.LastExitCode = src.Execution.LastExitCode;
+                    }
+                }
+                continue;
+            }
+
+            if (mergePatchNodesAndEdges) {
+                CanvasNodeIR? dst = liveGraph.Nodes.FirstOrDefault(n => n.NodeId == src.NodeId);
+                if (dst == null) {
+                    liveGraph.Nodes.Add(src);
+                }
+                else if (src.PrimitiveKind == NodePrimitiveKind.ModuleContainer && src.UpdatedAtMs > dst.UpdatedAtMs) {
+                    dst.Title = src.Title;
+                    dst.Summary = src.Summary;
+                    dst.Slots = src.Slots;
+                    dst.ConfigIrFilePath = src.ConfigIrFilePath;
+                    dst.UpdatedAtMs = src.UpdatedAtMs;
+                }
+            }
+        }
+
+        if (mergePatchNodesAndEdges) {
+            HashSet<string> liveEdgeIds = liveGraph.Edges.Select(e => e.EdgeId).ToHashSet(StringComparer.Ordinal);
+            foreach (CanvasEdgeIR e in sourceGraph.Edges) {
+                if (liveEdgeIds.Add(e.EdgeId)) {
+                    liveGraph.Edges.Add(e);
+                }
             }
         }
     }
@@ -1154,6 +1405,22 @@ public sealed class CanvasBridgeController : IDisposable {
             ModConfig = values,
             ModEnvOverrides = envOverrides
         };
+    }
+
+    private static List<string> CollectAllowedReadOnlyRoots(WorkspaceOpenResult ws) {
+        List<string> roots = new();
+        if (ws.Manifest.AllowedReadOnlyRoots != null) {
+            roots.AddRange(ws.Manifest.AllowedReadOnlyRoots.Where(r => !string.IsNullOrWhiteSpace(r)));
+        }
+        foreach (CanvasNodeIR n in ws.Graph.Nodes) {
+            if (n.PrimitiveKind == NodePrimitiveKind.FileContainer
+                && n.FileSubKind == FileMediaSubKind.Folder
+                && !string.IsNullOrWhiteSpace(n.FilePath)
+                && Directory.Exists(n.FilePath)) {
+                roots.Add(Path.GetFullPath(n.FilePath));
+            }
+        }
+        return roots;
     }
 
     private WorkspaceOpenResult RequireActiveWorkspace() =>

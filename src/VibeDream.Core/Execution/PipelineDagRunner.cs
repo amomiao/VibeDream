@@ -1,4 +1,6 @@
 using VibeDream.Core.IR;
+using VibeDream.Core.Mods;
+using VibeDream.Core.Workspace;
 
 namespace VibeDream.Core.Execution;
 
@@ -15,14 +17,20 @@ public sealed class PipelineDagRunner {
     private readonly IExecutionDriver _driver;
     private readonly Func<string, string?>? _modDirectoryResolver;
     private readonly Func<string, ModRuntimeContext?>? _modContextResolver;
+    private readonly ModRegistryController? _modRegistry;
+    private readonly WorkspaceArchiveController? _archiveController;
 
     public PipelineDagRunner(
         IExecutionDriver driver,
         Func<string, string?>? modDirectoryResolver = null,
-        Func<string, ModRuntimeContext?>? modContextResolver = null) {
+        Func<string, ModRuntimeContext?>? modContextResolver = null,
+        ModRegistryController? modRegistry = null,
+        WorkspaceArchiveController? archiveController = null) {
         _driver = driver;
         _modDirectoryResolver = modDirectoryResolver;
         _modContextResolver = modContextResolver;
+        _modRegistry = modRegistry;
+        _archiveController = archiveController;
     }
 
     /// <summary> 执行单个指定执行节点（自动收集其上游连线输入、Composer 载荷、模组目录与前序小尾巴产物） </summary>
@@ -32,17 +40,33 @@ public sealed class PipelineDagRunner {
         string workspaceRoot,
         Action<string, string>? onNodeLog,
         CancellationToken ct,
-        Action<ExecutionProgressEvent>? onProgress = null) {
+        Action<ExecutionProgressEvent>? onProgress = null,
+        IEnumerable<string>? allowedReadOnlyRoots = null,
+        VibeProjectManifest? manifest = null) {
         CanvasNodeIR? node = graph.Nodes.FirstOrDefault(n => n.NodeId == nodeId);
         if (node == null) {
             return new ExecutionRunResult(false, -1, string.Empty, $"未找到节点: {nodeId}", null);
         }
 
-        if (node.PrimitiveKind != NodePrimitiveKind.ExecutionContainer) {
-            return new ExecutionRunResult(false, -1, string.Empty, "仅执行节点支持脚本运行。", null);
+        if (node.PrimitiveKind == NodePrimitiveKind.HumanGateContainer) {
+            BTExecutionState gateState = EvaluateHumanGate(graph, node);
+            node.ExecutionState = gateState;
+            node.UpdatedAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            string statusMsg = gateState switch {
+                BTExecutionState.Success => $"人机门禁放行 ({node.HumanGate?.GateMode}/{node.HumanGate?.ApprovalStatus})",
+                BTExecutionState.Running => "人机门禁已挂起，等待人工通过/打回审批",
+                _ => $"人机门禁已打回: {node.HumanGate?.HumanFeedback}"
+            };
+            onNodeLog?.Invoke(node.NodeId, statusMsg);
+            bool ok = gateState == BTExecutionState.Success;
+            return new ExecutionRunResult(ok, ok ? 0 : (gateState == BTExecutionState.Running ? 2 : 1), statusMsg, ok ? string.Empty : statusMsg, null);
         }
 
-        ExecutionInputPayload payload = CollectInputsForNode(graph, node, workspaceRoot, _modDirectoryResolver, _modContextResolver);
+        if (node.PrimitiveKind != NodePrimitiveKind.ExecutionContainer) {
+            return new ExecutionRunResult(false, -1, string.Empty, "仅执行节点与人机门禁节点支持运行。", null);
+        }
+
+        ExecutionInputPayload payload = CollectInputsForNode(graph, node, workspaceRoot, _modDirectoryResolver, _modContextResolver, allowedReadOnlyRoots);
         string runDir = Path.Combine(workspaceRoot, ".runtime", "runs", node.NodeId);
         node.ExecutionState = BTExecutionState.Running;
 
@@ -83,19 +107,75 @@ public sealed class PipelineDagRunner {
             node.TailAttachment = result.Tail;
         }
 
+        // 若执行节点产出了受控工作区内 graphPatchPath，自动幂等物化到当前画布内存态（如反推生成的配置类模块节点）
+        if (result.Succeeded
+            && !string.IsNullOrWhiteSpace(result.GraphPatchPath)
+            && File.Exists(result.GraphPatchPath)
+            && FileHashWatchHelper.IsPathInsideRoot(workspaceRoot, result.GraphPatchPath)
+            && _modRegistry != null
+            && _archiveController != null
+            && manifest != null) {
+            try {
+                string patchJson = File.ReadAllText(result.GraphPatchPath);
+                CanvasLayoutAndPatchHelper.PatchApplyResult applied =
+                    CanvasLayoutAndPatchHelper.ApplyGraphPatchInMemory(graph, manifest, workspaceRoot, _modRegistry, _archiveController, patchJson);
+                onNodeLog?.Invoke(node.NodeId, $"已物化画布补丁: +{applied.AddedNodes} 节点 / ~{applied.UpdatedNodes} 更新 / +{applied.AddedEdges} 连线");
+            }
+            catch (Exception ex) {
+                onNodeLog?.Invoke(node.NodeId, $"[警告] 应用 graphPatchPath 失败: {ex.Message}");
+            }
+        }
+
         node.UpdatedAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         return result;
     }
 
-    /// <summary> 按拓扑序依次推进图中所有执行节点 </summary>
+    /// <summary> 评估人机审批门禁状态并自动回写黑板键值 </summary>
+    public static BTExecutionState EvaluateHumanGate(CanvasGraphIR graph, CanvasNodeIR gateNode) {
+        gateNode.HumanGate ??= new HumanGateSpecIR();
+        HumanGateSpecIR spec = gateNode.HumanGate;
+        string mode = (spec.GateMode ?? "pause_for_human").Trim().ToLowerInvariant();
+        string status = (spec.ApprovalStatus ?? "pending").Trim().ToLowerInvariant();
+        string bbKey = string.IsNullOrWhiteSpace(spec.WriteBlackboardKey) ? "human_gate_passed" : spec.WriteBlackboardKey.Trim();
+
+        graph.Blackboard ??= new Dictionary<string, string>(StringComparer.Ordinal);
+        if (mode == "auto_pass") {
+            graph.Blackboard[bbKey] = "true";
+            return BTExecutionState.Success;
+        }
+
+        if (mode == "checklist_only") {
+            bool passed = status != "rejected";
+            graph.Blackboard[bbKey] = passed ? "true" : "false";
+            return passed ? BTExecutionState.Success : BTExecutionState.Failure;
+        }
+
+        // pause_for_human 模式
+        if (status == "approved") {
+            graph.Blackboard[bbKey] = "true";
+            return BTExecutionState.Success;
+        }
+
+        if (status == "rejected") {
+            graph.Blackboard[bbKey] = "false";
+            return BTExecutionState.Failure;
+        }
+
+        // pending -> 挂起等待人工决策
+        return BTExecutionState.Running;
+    }
+
+    /// <summary> 按拓扑序依次推进图中所有执行节点与人机门禁节点 </summary>
     public async Task<List<(string NodeId, ExecutionRunResult Result)>> ExecuteDagAsync(
         CanvasGraphIR graph,
         string workspaceRoot,
         Action<string, string>? onNodeLog,
         CancellationToken ct,
-        Action<ExecutionProgressEvent>? onProgress = null) {
+        Action<ExecutionProgressEvent>? onProgress = null,
+        IEnumerable<string>? allowedReadOnlyRoots = null,
+        VibeProjectManifest? manifest = null) {
         List<CanvasNodeIR> execNodes = graph.Nodes
-            .Where(n => n.PrimitiveKind == NodePrimitiveKind.ExecutionContainer)
+            .Where(n => n.PrimitiveKind is NodePrimitiveKind.ExecutionContainer or NodePrimitiveKind.HumanGateContainer)
             .ToList();
 
         List<CanvasNodeIR> ordered = TopologicalSort(execNodes, graph.Edges);
@@ -103,7 +183,7 @@ public sealed class PipelineDagRunner {
 
         for (int i = 0; i < ordered.Count; i++) {
             CanvasNodeIR node = ordered[i];
-            ExecutionRunResult res = await ExecuteSingleNodeAsync(graph, node.NodeId, workspaceRoot, onNodeLog, ct, onProgress);
+            ExecutionRunResult res = await ExecuteSingleNodeAsync(graph, node.NodeId, workspaceRoot, onNodeLog, ct, onProgress, allowedReadOnlyRoots, manifest);
             results.Add((node.NodeId, res));
             if (!res.Succeeded) {
                 break;
@@ -118,7 +198,21 @@ public sealed class PipelineDagRunner {
         CanvasNodeIR target,
         string workspaceRoot,
         Func<string, string?>? modDirResolver,
-        Func<string, ModRuntimeContext?>? modCtxResolver) {
+        Func<string, ModRuntimeContext?>? modCtxResolver,
+        IEnumerable<string>? allowedReadOnlyRoots = null) {
+        // 合并显式传入的只读根白名单与当前画布中已绑定的 core.file.folder 目录
+        List<string> effectiveReadOnlyRoots = new();
+        if (allowedReadOnlyRoots != null) {
+            effectiveReadOnlyRoots.AddRange(allowedReadOnlyRoots.Where(r => !string.IsNullOrWhiteSpace(r)));
+        }
+        foreach (CanvasNodeIR n in graph.Nodes) {
+            if (n.PrimitiveKind == NodePrimitiveKind.FileContainer
+                && n.FileSubKind == FileMediaSubKind.Folder
+                && !string.IsNullOrWhiteSpace(n.FilePath)
+                && Directory.Exists(n.FilePath)) {
+                effectiveReadOnlyRoots.Add(Path.GetFullPath(n.FilePath));
+            }
+        }
         ExecutionSpecIR execSpec = target.Execution ?? new ExecutionSpecIR();
         ModRuntimeContext? modCtx = modCtxResolver?.Invoke(target.ModId);
         ExecutionInputPayload payload = new() {
@@ -162,10 +256,20 @@ public sealed class PipelineDagRunner {
             if (src.PrimitiveKind == NodePrimitiveKind.FileContainer && !string.IsNullOrWhiteSpace(src.FilePath)) {
                 kind = src.FileSubKind.ToString().ToLowerInvariant();
                 absFile = Path.IsPathRooted(src.FilePath)
-                    ? src.FilePath
+                    ? Path.GetFullPath(src.FilePath)
                     : Path.GetFullPath(Path.Combine(workspaceRoot, src.FilePath));
-                if (src.FileSubKind is FileMediaSubKind.Text or FileMediaSubKind.Code && File.Exists(absFile)) {
-                    textVal = File.ReadAllText(absFile);
+                if (src.FileSubKind == FileMediaSubKind.Folder) {
+                    // 目录绑定节点 (core.file.folder) 显式透传已绑定的本机目录绝对路径供下游脚本消费
+                    textVal = absFile;
+                }
+                else {
+                    if (!FileHashWatchHelper.IsPathAllowedForRead(workspaceRoot, effectiveReadOnlyRoots, absFile)) {
+                        throw new UnauthorizedAccessException($"拒绝读取工作区外的外部文件: {src.FilePath}");
+                    }
+                    if (src.FileSubKind is FileMediaSubKind.Text or FileMediaSubKind.Code && File.Exists(absFile)) {
+                        string raw = File.ReadAllText(absFile);
+                        textVal = FileHashWatchHelper.ExtractContentSlice(raw, src.ContentSliceAnchor);
+                    }
                 }
             }
             else if (src.PrimitiveKind == NodePrimitiveKind.ExecutionContainer && src.TailAttachment != null) {
@@ -197,6 +301,15 @@ public sealed class PipelineDagRunner {
                 }
             }
             else if (src.PrimitiveKind == NodePrimitiveKind.ModuleContainer) {
+                if (!string.IsNullOrWhiteSpace(src.ConfigIrFilePath)) {
+                    string irCandidate = Path.IsPathRooted(src.ConfigIrFilePath)
+                        ? Path.GetFullPath(src.ConfigIrFilePath)
+                        : Path.GetFullPath(Path.Combine(workspaceRoot, src.ConfigIrFilePath));
+                    if (FileHashWatchHelper.IsPathInsideRoot(workspaceRoot, irCandidate) && File.Exists(irCandidate)) {
+                        absFile = irCandidate;
+                    }
+                }
+
                 NodeSlotIR? slot = !string.IsNullOrWhiteSpace(edge.SourceSlotId)
                     ? src.Slots.FirstOrDefault(s => s.SlotId == edge.SourceSlotId)
                     : null;
@@ -205,8 +318,8 @@ public sealed class PipelineDagRunner {
                     textVal = $"{slot.Name}={slot.ValuePreview}";
                 }
                 else {
-                    // 模块大头连线仅作结构指向，不向下游提供数据内容
-                    kind = "reference";
+                    // 模块大头连线仅作结构指向（若绑定 .ir 则附带文件定位供下游 ConfigIR 节点读取）
+                    kind = !string.IsNullOrEmpty(absFile) ? "module" : "reference";
                     textVal = string.Empty;
                 }
             }

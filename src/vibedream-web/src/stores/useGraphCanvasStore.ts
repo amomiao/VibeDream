@@ -150,23 +150,40 @@ interface GraphCanvasState {
   setExecProgress: (ev: ExecutionProgressEvent) => void;
   clearExecProgress: (nodeId: string) => void;
   syncExternalGraph: (graph: CanvasGraphIR) => void;
+  autoLayoutCanvas: (direction?: 'LR' | 'TB', respectGroups?: boolean) => Promise<void>;
   setRecentProjects: (items: RecentProjectEntry[]) => void;
   saveNow: () => Promise<void>;
 }
 
 export const useGraphCanvasStore = create<GraphCanvasState>((set, get) => {
+  const cancelPendingSave = () => {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    ++saveSeq;
+  };
+
   const scheduleSave = () => {
     set({ savingState: 'saving' });
     if (saveTimer) clearTimeout(saveTimer);
     const ticket = ++saveSeq;
+    const expectedCanvasId = get().activeCanvasId;
     saveTimer = setTimeout(() => {
-      const { graph, manifest } = get();
-      if (!graph || !manifest) return;
-      void invokeHost('ws.save', { graph, title: manifest.title }).then(() => {
-        if (ticket === saveSeq) {
-          set({ savingState: 'saved' });
-        }
-      });
+      saveTimer = null;
+      const { graph, manifest, activeCanvasId } = get();
+      if (!graph || !manifest || activeCanvasId !== expectedCanvasId) return;
+      void invokeHost('ws.save', { graph, title: manifest.title })
+        .then(() => {
+          if (ticket === saveSeq) {
+            set({ savingState: 'saved' });
+          }
+        })
+        .catch(() => {
+          if (ticket === saveSeq) {
+            set({ savingState: 'saved' });
+          }
+        });
     }, 700);
   };
 
@@ -236,6 +253,7 @@ export const useGraphCanvasStore = create<GraphCanvasState>((set, get) => {
       }),
 
     createWorkspace: async (title, templateId, parentDir) => {
+      cancelPendingSave();
       const ws = await invokeHost<WorkspacePayload>('ws.create', {
         title,
         templateId,
@@ -245,11 +263,13 @@ export const useGraphCanvasStore = create<GraphCanvasState>((set, get) => {
     },
 
     openWorkspace: async (dir) => {
+      cancelPendingSave();
       const ws = await invokeHost<WorkspacePayload | null>('ws.open', dir ? { dir } : {});
       if (ws) get().applyWorkspacePayload(ws);
     },
 
     selectCanvas: async (canvasId) => {
+      cancelPendingSave();
       const ws = await invokeHost<WorkspacePayload>('canvas.select', {
         canvasId,
         graph: get().graph,
@@ -258,6 +278,7 @@ export const useGraphCanvasStore = create<GraphCanvasState>((set, get) => {
     },
 
     createCanvas: async (title, parentCanvasId) => {
+      cancelPendingSave();
       const ws = await invokeHost<WorkspacePayload>('canvas.create', {
         title,
         parentCanvasId,
@@ -267,6 +288,7 @@ export const useGraphCanvasStore = create<GraphCanvasState>((set, get) => {
     },
 
     mountTemplateCanvas: async (templateId, title, parentCanvasId) => {
+      cancelPendingSave();
       const ws = await invokeHost<WorkspacePayload>('canvas.mountTemplate', {
         templateId,
         title,
@@ -282,6 +304,7 @@ export const useGraphCanvasStore = create<GraphCanvasState>((set, get) => {
     },
 
     deleteCanvas: async (canvasId) => {
+      cancelPendingSave();
       const ws = await invokeHost<WorkspacePayload>('canvas.delete', { canvasId });
       if (ws) get().applyWorkspacePayload(ws);
     },
@@ -651,28 +674,54 @@ export const useGraphCanvasStore = create<GraphCanvasState>((set, get) => {
           canceled?: boolean;
           stdout: string;
           stderr: string;
+          graphPatchApplied?: boolean;
           graph: CanvasGraphIR;
         }>('exec.runNode', { nodeId, graph: get().graph });
         if (res.graph) {
           const live = get().graph;
           if (live) {
             const remoteMap = new Map(res.graph.nodes.map((n) => [n.nodeId, n]));
+            const nextNodes = live.nodes.map((n) => {
+              const r = remoteMap.get(n.nodeId);
+              if (!r) return n;
+              if (res.graphPatchApplied && r.primitiveKind === 'moduleContainer') {
+                return {
+                  ...n,
+                  title: r.title,
+                  summary: r.summary,
+                  slots: r.slots,
+                  configIrFilePath: r.configIrFilePath ?? n.configIrFilePath,
+                  sourceRef: r.sourceRef ?? n.sourceRef,
+                  updatedAtMs: r.updatedAtMs,
+                };
+              }
+              return {
+                ...n,
+                executionState: r.executionState,
+                execution: r.execution ?? n.execution,
+                tailAttachment: r.tailAttachment ?? n.tailAttachment,
+                tailHistory: r.tailHistory ?? n.tailHistory,
+                activeTailIndex: r.activeTailIndex ?? n.activeTailIndex,
+              };
+            });
+            let nextEdges = live.edges;
+            if (res.graphPatchApplied) {
+              const liveIds = new Set(live.nodes.map((n) => n.nodeId));
+              for (const rn of res.graph.nodes) {
+                if (!liveIds.has(rn.nodeId)) nextNodes.push(rn);
+              }
+              const liveEdgeIds = new Set(live.edges.map((e) => e.edgeId));
+              nextEdges = [...live.edges];
+              for (const re of res.graph.edges) {
+                if (!liveEdgeIds.has(re.edgeId)) nextEdges.push(re);
+              }
+            }
             set({
               graph: {
                 ...live,
                 blackboard: res.graph.blackboard ?? live.blackboard,
-                nodes: live.nodes.map((n) => {
-                  const r = remoteMap.get(n.nodeId);
-                  if (!r) return n;
-                  return {
-                    ...n,
-                    executionState: r.executionState,
-                    execution: r.execution ?? n.execution,
-                    tailAttachment: r.tailAttachment ?? n.tailAttachment,
-                    tailHistory: r.tailHistory ?? n.tailHistory,
-                    activeTailIndex: r.activeTailIndex ?? n.activeTailIndex,
-                  };
-                }),
+                nodes: nextNodes,
+                edges: nextEdges,
               },
             });
           }
@@ -716,28 +765,54 @@ export const useGraphCanvasStore = create<GraphCanvasState>((set, get) => {
       const res = await invokeHost<{
         executedCount: number;
         allSucceeded: boolean;
+        graphPatchApplied?: boolean;
         graph: CanvasGraphIR;
       }>('exec.runDag', { graph: get().graph });
       if (res.graph) {
         const live = get().graph;
         if (live) {
           const remoteMap = new Map(res.graph.nodes.map((n) => [n.nodeId, n]));
+          const nextNodes = live.nodes.map((n) => {
+            const r = remoteMap.get(n.nodeId);
+            if (!r) return n;
+            if (res.graphPatchApplied && r.primitiveKind === 'moduleContainer') {
+              return {
+                ...n,
+                title: r.title,
+                summary: r.summary,
+                slots: r.slots,
+                configIrFilePath: r.configIrFilePath ?? n.configIrFilePath,
+                sourceRef: r.sourceRef ?? n.sourceRef,
+                updatedAtMs: r.updatedAtMs,
+              };
+            }
+            return {
+              ...n,
+              executionState: r.executionState,
+              execution: r.execution ?? n.execution,
+              tailAttachment: r.tailAttachment ?? n.tailAttachment,
+              tailHistory: r.tailHistory ?? n.tailHistory,
+              activeTailIndex: r.activeTailIndex ?? n.activeTailIndex,
+            };
+          });
+          let nextEdges = live.edges;
+          if (res.graphPatchApplied) {
+            const liveIds = new Set(live.nodes.map((n) => n.nodeId));
+            for (const rn of res.graph.nodes) {
+              if (!liveIds.has(rn.nodeId)) nextNodes.push(rn);
+            }
+            const liveEdgeIds = new Set(live.edges.map((e) => e.edgeId));
+            nextEdges = [...live.edges];
+            for (const re of res.graph.edges) {
+              if (!liveEdgeIds.has(re.edgeId)) nextEdges.push(re);
+            }
+          }
           set({
             graph: {
               ...live,
               blackboard: res.graph.blackboard ?? live.blackboard,
-              nodes: live.nodes.map((n) => {
-                const r = remoteMap.get(n.nodeId);
-                if (!r) return n;
-                return {
-                  ...n,
-                  executionState: r.executionState,
-                  execution: r.execution ?? n.execution,
-                  tailAttachment: r.tailAttachment ?? n.tailAttachment,
-                  tailHistory: r.tailHistory ?? n.tailHistory,
-                  activeTailIndex: r.activeTailIndex ?? n.activeTailIndex,
-                };
-              }),
+              nodes: nextNodes,
+              edges: nextEdges,
             },
           });
         }
@@ -872,6 +947,42 @@ export const useGraphCanvasStore = create<GraphCanvasState>((set, get) => {
           viewport: s.graph?.viewport ?? incoming.viewport,
         },
       })),
+
+    autoLayoutCanvas: async (direction = 'LR', respectGroups = true) => {
+      const curr = get().graph;
+      if (!curr) return;
+      get().commitUndoPoint();
+      const res = await invokeHost<{ ok: boolean; graph?: CanvasGraphIR }>('canvas.autoLayout', {
+        graph: curr,
+        direction,
+        respectGroups,
+      });
+      if (res?.graph) {
+        const posMap = new Map(res.graph.nodes.map((n) => [n.nodeId, n]));
+        set((s) => {
+          if (!s.graph) return s;
+          return {
+            graph: {
+              ...s.graph,
+              nodes: s.graph.nodes.map((n) => {
+                const updated = posMap.get(n.nodeId);
+                return updated
+                  ? {
+                      ...n,
+                      x: updated.x,
+                      y: updated.y,
+                      width: updated.width,
+                      height: updated.height,
+                    }
+                  : n;
+              }),
+            },
+            savingState: 'saved',
+          };
+        });
+      }
+    },
+
     setRecentProjects: (recentProjects) => set({ recentProjects }),
 
     saveNow: async () => {

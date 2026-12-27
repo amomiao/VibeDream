@@ -1,0 +1,54 @@
+{
+  "default_profile_id": "scan_default",
+  "profiles": [
+    {
+      "id": "scan_default",
+      "name": "目录扫描 · 全部支持格式",
+      "config_file": "scan_default.json",
+      "category": "reverse",
+      "status": "ready"
+    },
+    {
+      "id": "aggregate_default",
+      "name": "多实例聚合 · 按 Schema 分组展开",
+      "config_file": "aggregate_default.json",
+      "category": "reverse",
+      "status": "ready"
+    },
+    {
+      "id": "template_default",
+      "name": "模板提炼 · 新建并物化配置类",
+      "config_file": "template_default.json",
+      "category": "reverse",
+      "status": "ready"
+    },
+    {
+      "id": "rule_guard_default",
+      "name": "规则守卫 · 严格校验模式",
+      "config_file": "rule_guard_default.json",
+      "category": "forward",
+      "status": "ready"
+    },
+    {
+      "id": "instantiate_default",
+      "name": "模板实例化 · 严格省略未设默认",
+      "config_file": "instantiate_default.json",
+      "category": "forward",
+      "status": "ready"
+    },
+    {
+      "id": "write_back_default",
+      "name": "安全回写 · 导出至工作区输出目录",
+      "config_file": "write_back_default.json",
+      "category": "forward",
+      "status": "ready"
+    },
+    {
+      "id": "i18n_sync_default",
+      "name": "翻译同步 · 内置词典自动中文化",
+      "config_file": "i18n_sync_default.json",
+      "category": "i18n",
+      "status": "ready"
+    }
+  ]
+}

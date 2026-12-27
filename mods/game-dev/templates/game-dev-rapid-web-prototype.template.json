@@ -1,0 +1,262 @@
+{
+    "templateId":  "game-dev-rapid-web-prototype",
+    "name":  "10 分钟极速 Web 可玩视觉初稿工坊",
+    "description":  "零重后端包袱、专攻高时效比视觉定调：10 分钟产出单文件 HTML5 可玩初稿，经过无头浏览器 1280×720 抓拍自审后沉淀为正式引擎工程的 Golden Reference；内置审图红线子画布。",
+    "category":  "游戏开发",
+    "requiredMods":  [
+                         "core",
+                         "game-dev"
+                     ],
+    "seedNodes":  [
+                      {
+                          "refKey":  "w_grp_main",
+                          "prototypeId":  "core.group",
+                          "title":  "10 分钟极速 Web 视觉定调流水线",
+                          "x":  -380,
+                          "y":  -40,
+                          "width":  2780,
+                          "height":  720,
+                          "group":  {
+                                        "fillColor":  "rgba(245, 158, 11, 0.07)",
+                                        "stageTag":  "Web Prototype",
+                                        "collapsed":  false
+                                    }
+                      },
+                      {
+                          "refKey":  "w_charter",
+                          "prototypeId":  "game-dev.preset.mission_charter",
+                          "title":  "0. 开工总纲 · 10分钟极速自主定调契约",
+                          "x":  -340,
+                          "y":  140
+                      },
+                      {
+                          "refKey":  "w_idea",
+                          "prototypeId":  "game-dev.preset.creative_anchor",
+                          "title":  "1. 创意锚点与30秒可玩钩子",
+                          "x":  40,
+                          "y":  140
+                      },
+                      {
+                          "refKey":  "w_art",
+                          "prototypeId":  "game-dev.preset.art_tokens",
+                          "title":  "2. 色板与程序化低饱和地表",
+                          "x":  420,
+                          "y":  40
+                      },
+                      {
+                          "refKey":  "w_hud",
+                          "prototypeId":  "game-dev.preset.hud_contract",
+                          "title":  "3. 暗色毛玻璃+细金边 16:9 HUD",
+                          "x":  420,
+                          "y":  300
+                      },
+                      {
+                          "refKey":  "w_sheet",
+                          "prototypeId":  "game-dev.asset_contact_sheet",
+                          "title":  "4. 素材 Contact Sheet 选帧 (可选)",
+                          "x":  820,
+                          "y":  320
+                      },
+                      {
+                          "refKey":  "w_proto",
+                          "prototypeId":  "core.text",
+                          "title":  "5. 单文件 HTML5/Canvas 可玩初稿规范",
+                          "x":  820,
+                          "y":  40,
+                          "textContent":  "# 10 分钟极速 Web 初稿纪律\n- 零重架构包袱：单 HTML 内联 CSS/JS + WebP 轻量图集\n- 必含：核心可玩循环 + 完整 16:9 HUD + 暂停/倍速视觉横幅 + 小地图视窗\n- 产出作为后续 Unity/Godot 正式工程的 Golden Reference 视觉真源。"
+                      },
+                      {
+                          "refKey":  "w_cap",
+                          "prototypeId":  "game-dev.web_reference_capture",
+                          "title":  "6. 执行 · 无头浏览器 1280x720 抓拍自审",
+                          "x":  1220,
+                          "y":  160
+                      },
+                      {
+                          "refKey":  "w_checklist",
+                          "prototypeId":  "core.checklist",
+                          "title":  "视觉自审红线核查单 (3项)",
+                          "x":  1220,
+                          "y":  400,
+                          "width":  350,
+                          "height":  230,
+                          "checklist":  [
+                                            {
+                                                "id":  "web_1",
+                                                "text":  "1280x720 与 1024 窄窗下：资源栏、小地图、建造抽屉、底部选中卡零重叠零裁切",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "web_2",
+                                                "text":  "地表低饱和衬托前景，世界浮字/标牌带暗底板或描边，无纯白底脏图标",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "web_3",
+                                                "text":  "精灵正面视角正确、脚底锚点贴地无漂浮、比例协调",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            }
+                                        ]
+                      },
+                      {
+                          "refKey":  "w_gate",
+                          "prototypeId":  "core.human_gate",
+                          "title":  "7. 视觉与手感初稿放行门禁",
+                          "x":  1620,
+                          "y":  180,
+                          "width":  320,
+                          "height":  210,
+                          "humanGate":  {
+                                            "gateMode":  "pause_for_human",
+                                            "approvalStatus":  "pending",
+                                            "humanFeedback":  "",
+                                            "writeBlackboardKey":  "lookdev_passed",
+                                            "promptSummary":  "审阅 1280x720 抓拍图并核对 3 条视觉自审红线后放行固化为 Golden Reference"
+                                        }
+                      },
+                      {
+                          "refKey":  "w_handover",
+                          "prototypeId":  "core.text",
+                          "title":  "8. 交接包：Golden图 + 色板 + 抽帧配方",
+                          "x":  2000,
+                          "y":  160,
+                          "textContent":  "# 向正式引擎工程交接清单\n1. 1280x720 Golden Reference 截图\n2. 已验证的色板与 HUD 四角比例\n3. SWF/素材正面帧 Contact Sheet 配方与裁边参数\n4. 人类 1 分钟试玩批注的 3 条微调意见"
+                      }
+                  ],
+    "seedEdges":  [
+                      {
+                          "sourceRefKey":  "w_charter",
+                          "targetRefKey":  "w_idea",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "收到即开干 + 工具授权"
+                      },
+                      {
+                          "sourceRefKey":  "w_idea",
+                          "targetRefKey":  "w_art",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "确立情绪基调"
+                      },
+                      {
+                          "sourceRefKey":  "w_idea",
+                          "targetRefKey":  "w_hud",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "确立核心信息栏"
+                      },
+                      {
+                          "sourceRefKey":  "w_art",
+                          "targetRefKey":  "w_proto",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "低饱和背景+色板"
+                      },
+                      {
+                          "sourceRefKey":  "w_hud",
+                          "targetRefKey":  "w_proto",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "Flex响应式16:9 HUD"
+                      },
+                      {
+                          "sourceRefKey":  "w_sheet",
+                          "targetRefKey":  "w_proto",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "正面3/4帧WebP图集"
+                      },
+                      {
+                          "sourceRefKey":  "w_proto",
+                          "targetRefKey":  "w_cap",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "启动无头浏览器渲染"
+                      },
+                      {
+                          "sourceRefKey":  "w_cap",
+                          "targetRefKey":  "w_gate",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "审图检查重叠/对比度"
+                      },
+                      {
+                          "sourceRefKey":  "w_checklist",
+                          "targetRefKey":  "w_gate",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "3条视觉红线核查结果"
+                      },
+                      {
+                          "sourceRefKey":  "w_gate",
+                          "targetRefKey":  "w_art",
+                          "semanticKind":  "normal",
+                          "branchKind":  "falseBranch",
+                          "label":  "False · 立刻修排版与配色"
+                      },
+                      {
+                          "sourceRefKey":  "w_gate",
+                          "targetRefKey":  "w_handover",
+                          "semanticKind":  "normal",
+                          "branchKind":  "trueBranch",
+                          "label":  "True · 固化为引擎Golden Ref"
+                      }
+                  ],
+    "subCanvases":  [
+                        {
+                            "canvasKey":  "web_visual_checklist",
+                            "title":  "Web 初稿视觉自审红线子画布",
+                            "description":  "在交付 Golden Reference 前必须逐项确认的 3 条高频审美红线。",
+                            "seedNodes":  [
+                                              {
+                                                  "refKey":  "wc_1",
+                                                  "prototypeId":  "core.text",
+                                                  "title":  "审图红线 1 · 零重叠零裁切",
+                                                  "x":  40,
+                                                  "y":  100,
+                                                  "textContent":  "检查 1280x720 与 1024 窄窗下：资源栏、小地图、建造抽屉、底部选中卡互不压盖。"
+                                              },
+                                              {
+                                                  "refKey":  "wc_2",
+                                                  "prototypeId":  "core.text",
+                                                  "title":  "审图红线 2 · 前景背景对比度",
+                                                  "x":  420,
+                                                  "y":  100,
+                                                  "textContent":  "检查地表低饱和不抢眼；世界浮字、标牌有暗底板或描边；无纯白底脏图标。"
+                                              },
+                                              {
+                                                  "refKey":  "wc_3",
+                                                  "prototypeId":  "core.text",
+                                                  "title":  "审图红线 3 · 精灵正面视角与脚底锚点",
+                                                  "x":  800,
+                                                  "y":  100,
+                                                  "textContent":  "检查无背面错帧、无脚底漂浮或严重比例失调。"
+                                              }
+                                          ],
+                            "seedEdges":  [
+                                              {
+                                                  "sourceRefKey":  "wc_1",
+                                                  "targetRefKey":  "wc_2",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "继续检查"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "wc_2",
+                                                  "targetRefKey":  "wc_3",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "继续检查"
+                                              }
+                                          ]
+                        }
+                    ],
+    "ownerModId":  "game-dev",
+    "ownerModName":  "游戏开发全链路模组",
+    "tags":  [
+                 "游戏开发"
+             ]
+}

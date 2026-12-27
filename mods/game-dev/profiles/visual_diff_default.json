@@ -1,0 +1,31 @@
+{
+  "id": "visual_diff_default",
+  "name": "双图视觉对照与差异热力图",
+  "category": "qa",
+  "description": "自动对比基准参考图与实机截图，生成左右对照图、差异热力图与量化评分。",
+  "timeout_ms": 60000,
+  "input_limits": {
+    "image": 2,
+    "video": 0,
+    "audio": 0,
+    "text": 1
+  },
+  "parameters": {
+    "emit_heatmap": "true",
+    "diff_threshold": "18"
+  },
+  "parameter_schemas": {
+    "emit_heatmap": {
+      "label": "输出差异热力图页签",
+      "control_type": "boolean"
+    },
+    "diff_threshold": {
+      "label": "像素差异敏感度阈值",
+      "control_type": "range",
+      "min": 5,
+      "max": 60,
+      "step": 1,
+      "unit": "ΔRGB"
+    }
+  }
+}

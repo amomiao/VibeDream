@@ -1,10 +1,12 @@
 using System.IO;
 using System.IO.Pipes;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 
 namespace VibeDream.Desktop.Agents;
 
-/// <summary> 单实例守护与命名管道命令行参数转发 Agent </summary>
+/// <summary> 单实例守护与当前用户 ACL 鉴权命名管道参数转发 Agent </summary>
 public sealed class SingleInstanceAgent : IDisposable {
     private const string MutexName = "Local\\VibeDream_Desktop_SingleInstance_Mutex";
     private const string PipeName = "VibeDream_Desktop_Activation_Pipe";
@@ -38,10 +40,29 @@ public sealed class SingleInstanceAgent : IDisposable {
         }
     }
 
+    private static PipeSecurity CreateCurrentUserPipeSecurity() {
+        PipeSecurity security = new();
+        SecurityIdentifier? currentUser = WindowsIdentity.GetCurrent().User;
+        if (currentUser != null) {
+            security.AddAccessRule(new PipeAccessRule(currentUser, PipeAccessRights.FullControl, AccessControlType.Allow));
+        }
+
+        return security;
+    }
+
     private async Task ListenLoopAsync(CancellationToken ct) {
+        PipeSecurity pipeSecurity = CreateCurrentUserPipeSecurity();
         while (!ct.IsCancellationRequested) {
             try {
-                await using NamedPipeServerStream server = new(PipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                await using NamedPipeServerStream server = NamedPipeServerStreamAcl.Create(
+                    PipeName,
+                    PipeDirection.In,
+                    1,
+                    PipeTransmissionMode.Byte,
+                    PipeOptions.Asynchronous,
+                    0,
+                    0,
+                    pipeSecurity);
                 await server.WaitForConnectionAsync(ct);
                 using StreamReader reader = new(server, Encoding.UTF8);
                 string payload = await reader.ReadToEndAsync(ct);

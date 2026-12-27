@@ -1,0 +1,47 @@
+{
+  "default_profile_id": "swf_contact_sheet_default",
+  "profiles": [
+    {
+      "id": "swf_contact_sheet_default",
+      "name": "SWF 资产拆包与 6×6 审图",
+      "config_file": "swf_contact_sheet_default.json",
+      "category": "asset",
+      "status": "ready"
+    },
+    {
+      "id": "web_ref_1280",
+      "name": "Web 原型无头基准图 (1280×720)",
+      "config_file": "web_ref_1280.json",
+      "category": "capture",
+      "status": "ready"
+    },
+    {
+      "id": "unity_capture_1080p",
+      "name": "引擎实机整帧抓拍 (世界+HUD)",
+      "config_file": "unity_capture_1080p.json",
+      "category": "capture",
+      "status": "ready"
+    },
+    {
+      "id": "dotnet_core_gate",
+      "name": "Core 离线单测与编译门禁",
+      "config_file": "dotnet_core_gate.json",
+      "category": "qa",
+      "status": "ready"
+    },
+    {
+      "id": "visual_diff_default",
+      "name": "双图视觉卷帘对照与差异热力图",
+      "config_file": "visual_diff_default.json",
+      "category": "qa",
+      "status": "ready"
+    },
+    {
+      "id": "perf_sample_default",
+      "name": "实机跨帧性能与 0 报错门禁",
+      "config_file": "perf_sample_default.json",
+      "category": "qa",
+      "status": "ready"
+    }
+  ]
+}

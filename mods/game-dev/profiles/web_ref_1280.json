@@ -1,0 +1,41 @@
+{
+  "id": "web_ref_1280",
+  "name": "Web 原型无头基准图 (1280×720)",
+  "category": "capture",
+  "description": "使用无头浏览器渲染 HTML 原型并截出 16:9 Golden Reference。",
+  "timeout_ms": 60000,
+  "input_limits": {
+    "image": 0,
+    "video": 0,
+    "audio": 0,
+    "text": 1
+  },
+  "parameters": {
+    "viewport": "1280x720",
+    "wait_ms": "1500"
+  },
+  "parameter_schemas": {
+    "viewport": {
+      "label": "抓拍分辨率",
+      "control_type": "chips",
+      "options": [
+        "1280x720",
+        "1920x1080",
+        "1024x768"
+      ],
+      "option_labels": {
+        "1280x720": "1280×720 (标准)",
+        "1920x1080": "1920×1080 (全高清)",
+        "1024x768": "1024×768 (窄屏压测)"
+      }
+    },
+    "wait_ms": {
+      "label": "渲染稳定等待",
+      "control_type": "range",
+      "min": 500,
+      "max": 5000,
+      "step": 250,
+      "unit": "ms"
+    }
+  }
+}

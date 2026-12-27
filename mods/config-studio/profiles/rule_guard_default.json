@@ -1,0 +1,32 @@
+{
+  "id": "rule_guard_default",
+  "name": "规则守卫 · 严格校验模式",
+  "category": "forward",
+  "description": "对上游配置类或模板 .ir 中的 value-rules 执行校验，输出 rulesValid 黑板键驱动条件分支。",
+  "timeout_ms": 60000,
+  "input_limits": {
+    "image": 0,
+    "video": 0,
+    "audio": 0,
+    "text": 3
+  },
+  "parameters": {
+    "strict_mode": "strict_fail",
+    "hints_enabled": "true"
+  },
+  "parameter_schemas": {
+    "strict_mode": {
+      "label": "违规处置模式",
+      "control_type": "chips",
+      "options": ["strict_fail", "warn_only"],
+      "option_labels": {
+        "strict_fail": "严格阻断（违规即失败）",
+        "warn_only": "仅预警（继续向下游传递）"
+      }
+    },
+    "hints_enabled": {
+      "label": "报告中展示候选提示状态",
+      "control_type": "boolean"
+    }
+  }
+}

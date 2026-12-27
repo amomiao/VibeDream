@@ -1,4 +1,4 @@
-import type { CanvasNodeIR, NodePrototypeManifest } from '@/bridge/contractTypes';
+import type { CanvasNodeIR, EdgeSemanticKind, NodePrototypeManifest } from '@/bridge/contractTypes';
 import { invokeHost } from '@/bridge/ipcBridge';
 import { ExecutionComposerBar } from '@/components/canvas/ExecutionComposerBar';
 import { NodeFloatingBarC } from '@/components/canvas/NodeFloatingBarC';
@@ -14,6 +14,7 @@ import {
   zoomAtPoint,
 } from '@/lib/canvasMath';
 import { buildNodeCatalogTree } from '@/lib/nodeCatalogTree';
+import { applyCanvasDomFindHighlights } from '@/lib/textHighlight';
 import { useGraphCanvasStore } from '@/stores/useGraphCanvasStore';
 import { useWorkspaceUiStore } from '@/stores/useWorkspaceUiStore';
 import {
@@ -23,6 +24,7 @@ import {
   ChevronUp,
   FileText,
   Hand,
+  LayoutGrid,
   Map as MapIcon,
   Maximize2,
   Minus,
@@ -83,10 +85,12 @@ export function DumbCanvasViewport({
   const addNodeFromPrototype = useGraphCanvasStore((s) => s.addNodeFromPrototype);
   const deleteNodeById = useGraphCanvasStore((s) => s.deleteNodeById);
   const upsertNode = useGraphCanvasStore((s) => s.upsertNode);
+  const autoLayoutCanvas = useGraphCanvasStore((s) => s.autoLayoutCanvas);
 
   const minimapOpen = useWorkspaceUiStore((s) => s.minimapOpen);
   const setMinimapOpen = useWorkspaceUiStore((s) => s.setMinimapOpen);
   const snapAlignEnabled = useWorkspaceUiStore((s) => s.snapAlignEnabled);
+  const readOnlyMode = useWorkspaceUiStore((s) => s.readOnlyMode);
   const findBarOpen = useWorkspaceUiStore((s) => s.findBarOpen);
   const setFindBarOpen = useWorkspaceUiStore((s) => s.setFindBarOpen);
   const openModManager = useWorkspaceUiStore((s) => s.openModManager);
@@ -100,9 +104,10 @@ export function DumbCanvasViewport({
   );
   const [ctxMenu, setCtxMenu] = useState<CtxMenu>(null);
   // 级联子菜单状态（零间隙桥接 + 160ms 防抖延迟，彻底解决鼠标移入二级/三级菜单时闪退消失 Bug）
-  const [activeL1, setActiveL1] = useState<'file' | 'behavior' | 'mod' | null>(null);
+  const [activeL1, setActiveL1] = useState<'file' | 'workflow' | 'behavior' | 'mod' | null>(null);
   const [activeL2, setActiveL2] = useState<string | null>(null);
   const menuLeaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const worldLayerRef = useRef<HTMLDivElement>(null);
   const [vpSize, setVpSize] = useState({ width: 1200, height: 760 });
   const [findQuery, setFindQuery] = useState('');
   const [findIdx, setFindIdx] = useState(0);
@@ -241,13 +246,52 @@ export function DumbCanvasViewport({
   const edges = graph?.edges ?? [];
   const viewport = graph?.viewport ?? { x: 100, y: 80, zoom: 0.9 };
 
+  const activeFindQuery = findBarOpen ? findQuery.trim() : '';
+
+  const nodeMatchesQuery = (n: CanvasNodeIR, lowerQ: string) => {
+    const slotText = (n.slots ?? [])
+      .map(
+        (s) =>
+          `${s.name} ${s.valuePreview ?? ''} ${s.displayLabel ?? ''} ${s.tags?.['vibe.label'] ?? ''}`,
+      )
+      .join(' ');
+    const checkText = (n.checklist ?? []).map((c) => `${c.text} ${c.note ?? ''}`).join(' ');
+    const behaviorText = `${n.behavior?.intentExpression ?? ''} ${n.behavior?.blackboardKey ?? ''} ${n.behavior?.compareValue ?? ''}`;
+    return `${n.title} ${n.summary} ${n.textContent} ${n.prototypeId} ${n.filePath ?? ''} ${n.group?.stageTag ?? ''} ${slotText} ${checkText} ${behaviorText}`
+      .toLowerCase()
+      .includes(lowerQ);
+  };
+
   const findMatches = useMemo(() => {
-    const q = findQuery.trim().toLowerCase();
+    const q = activeFindQuery.toLowerCase();
     if (!q) return [];
-    return nodes.filter((n) =>
-      `${n.title} ${n.summary} ${n.textContent} ${n.prototypeId}`.toLowerCase().includes(q),
+    return nodes.filter((n) => {
+      const slotText = (n.slots ?? [])
+        .map(
+          (s) =>
+            `${s.name} ${s.valuePreview ?? ''} ${s.displayLabel ?? ''} ${s.tags?.['vibe.label'] ?? ''}`,
+        )
+        .join(' ');
+      const checkText = (n.checklist ?? []).map((c) => `${c.text} ${c.note ?? ''}`).join(' ');
+      const behaviorText = `${n.behavior?.intentExpression ?? ''} ${n.behavior?.blackboardKey ?? ''} ${n.behavior?.compareValue ?? ''}`;
+      return `${n.title} ${n.summary} ${n.textContent} ${n.prototypeId} ${n.filePath ?? ''} ${n.group?.stageTag ?? ''} ${slotText} ${checkText} ${behaviorText}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [nodes, activeFindQuery]);
+
+  const findMatchIdSet = useMemo(() => new Set(findMatches.map((n) => n.nodeId)), [findMatches]);
+  const activeFindNodeId =
+    findMatches.length > 0 ? findMatches[Math.min(findIdx, findMatches.length - 1)].nodeId : null;
+
+  useEffect(() => {
+    const cleanup = applyCanvasDomFindHighlights(
+      worldLayerRef.current,
+      activeFindQuery,
+      activeFindNodeId,
     );
-  }, [nodes, findQuery]);
+    return cleanup;
+  }, [activeFindQuery, activeFindNodeId]);
 
   const singleSelectedNode =
     selectedNodeIds.length === 1
@@ -383,6 +427,23 @@ export function DumbCanvasViewport({
       dragIds = [node.nodeId];
     }
 
+    // 拖动视觉分组框 (core.group) 时，若未按住 Alt，自动带动框内所有归属节点整体平移
+    if (node.primitiveKind === 'groupContainer' && !e.altKey) {
+      const allNow = useGraphCanvasStore.getState().graph?.nodes ?? [];
+      const insideIds = allNow
+        .filter((other) => {
+          if (other.nodeId === node.nodeId || other.primitiveKind === 'groupContainer')
+            return false;
+          const cx = other.x + other.width / 2;
+          const cy = other.y + other.height / 2;
+          return (
+            cx >= node.x && cx <= node.x + node.width && cy >= node.y && cy <= node.y + node.height
+          );
+        })
+        .map((n) => n.nodeId);
+      dragIds = Array.from(new Set([...dragIds, ...insideIds]));
+    }
+
     const sx = e.clientX;
     const sy = e.clientY;
     const starts = (useGraphCanvasStore.getState().graph?.nodes ?? [])
@@ -461,7 +522,7 @@ export function DumbCanvasViewport({
     opts?: {
       sourceSlotId?: string;
       branch?: 'default' | 'trueBranch' | 'falseBranch';
-      semantic?: 'normal' | 'typeAssociation' | 'stateTransition';
+      semantic?: EdgeSemanticKind;
     },
   ) => {
     e.stopPropagation();
@@ -657,8 +718,14 @@ export function DumbCanvasViewport({
             value={findQuery}
             autoFocus
             onChange={(e) => {
-              setFindQuery(e.target.value);
+              const nextQ = e.target.value;
+              setFindQuery(nextQ);
               setFindIdx(0);
+              const q = nextQ.trim().toLowerCase();
+              if (q) {
+                const first = nodes.find((n) => nodeMatchesQuery(n, q));
+                if (first) onFocusNode(first.nodeId);
+              }
             }}
             onKeyDown={(e) => {
               if (e.key === 'Escape') setFindBarOpen(false);
@@ -742,34 +809,51 @@ export function DumbCanvasViewport({
 
       {/* Transformed DOM World Layer (z-[20] strictly above SemanticEdgeLayer so node '+' ports win over existing wires!) */}
       <div
+        ref={worldLayerRef}
         className="absolute top-0 left-0 origin-top-left z-[20]"
         style={{
           transform: `translate3d(${viewport.x}px, ${viewport.y}px, 0) scale(${viewport.zoom})`,
         }}
       >
-        {nodes.map((node) => (
-          <NodeShellCard
-            key={node.nodeId}
-            node={node}
-            selected={selectedNodeIds.includes(node.nodeId)}
-            hovered={hoveredNodeId === node.nodeId}
-            pulsing={pulseNodeId === node.nodeId}
-            zoom={viewport.zoom}
-            onStartDrag={handleStartNodeDrag}
-            onStartConnect={handleStartConnect}
-            onCompleteConnect={handleCompleteConnect}
-            onRequestBindFile={(nid) => onBindLocalFile(nid)}
-            onContextMenu={(e, n) => {
-              e.preventDefault();
-              e.stopPropagation();
-              selectNodes([n.nodeId], false);
-              setCtxMenu({ type: 'node', cx: e.clientX, cy: e.clientY, node: n });
-            }}
-          />
-        ))}
+        {[...nodes]
+          .sort((a, b) =>
+            a.primitiveKind === 'groupContainer' && b.primitiveKind !== 'groupContainer'
+              ? -1
+              : a.primitiveKind !== 'groupContainer' && b.primitiveKind === 'groupContainer'
+                ? 1
+                : 0,
+          )
+          .map((node) => (
+            <NodeShellCard
+              key={node.nodeId}
+              node={node}
+              selected={selectedNodeIds.includes(node.nodeId)}
+              hovered={hoveredNodeId === node.nodeId}
+              pulsing={pulseNodeId === node.nodeId}
+              findQuery={activeFindQuery}
+              findMatchState={
+                activeFindNodeId === node.nodeId
+                  ? 'active'
+                  : findMatchIdSet.has(node.nodeId)
+                    ? 'match'
+                    : 'none'
+              }
+              zoom={viewport.zoom}
+              onStartDrag={handleStartNodeDrag}
+              onStartConnect={handleStartConnect}
+              onCompleteConnect={handleCompleteConnect}
+              onRequestBindFile={(nid) => onBindLocalFile(nid)}
+              onContextMenu={(e, n) => {
+                e.preventDefault();
+                e.stopPropagation();
+                selectNodes([n.nodeId], false);
+                setCtxMenu({ type: 'node', cx: e.clientX, cy: e.clientY, node: n });
+              }}
+            />
+          ))}
 
         {/* Execution-Only Composer：直接锚定在画布世界层，随画布平移与缩放同步变化 */}
-        {activeComposerNode && (
+        {!readOnlyMode && activeComposerNode && (
           <div
             style={{
               left: activeComposerNode.x + activeComposerNode.width / 2,
@@ -845,7 +929,7 @@ export function DumbCanvasViewport({
       )}
 
       {/* C-State Floating Toolbar (Updream Sleek Floating Pill above selected node) */}
-      {singleSelectedNode && selectedScreenAnchor && (
+      {!readOnlyMode && singleSelectedNode && selectedScreenAnchor && (
         <div
           style={{
             left: selectedScreenAnchor.left,
@@ -931,6 +1015,19 @@ export function DumbCanvasViewport({
           className="w-7 h-7 rounded-full flex items-center justify-center text-ink-secondary hover:bg-surface-elevated"
         >
           <Maximize2 className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          title="自动重排布局（防重叠）"
+          onClick={() => {
+            void autoLayoutCanvas('LR', true).then(() => {
+              fitViewport(vpSize.width, vpSize.height);
+              pushToast('已完成横向自动重排布局', 'success');
+            });
+          }}
+          className="w-7 h-7 rounded-full flex items-center justify-center text-ink-secondary hover:bg-surface-elevated hover:text-brand"
+        >
+          <LayoutGrid className="w-3.5 h-3.5" />
         </button>
       </div>
 
@@ -1110,6 +1207,62 @@ export function DumbCanvasViewport({
                                 <button
                                   key={proto.prototypeId}
                                   type="button"
+                                  onClick={() => void spawnAtCtx(proto)}
+                                  className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 hover:bg-surface-elevated"
+                                >
+                                  <span
+                                    className="w-2 h-2 rounded-full shrink-0"
+                                    style={{ backgroundColor: proto.accentColor }}
+                                  />
+                                  <span className="truncate">{proto.displayName}</span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* 2.5 编排与协同（二级菜单：人机审批门禁 / 视觉分组框 / 核查清单 / 子画布传送门） */}
+                    {catalog.workflowProtos.length > 0 && (
+                      <div
+                        className="relative"
+                        onMouseEnter={() => {
+                          cancelMenuClose();
+                          setActiveL1('workflow');
+                          setActiveL2(null);
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setActiveL1((v) => (v === 'workflow' ? null : 'workflow'))}
+                          className={`w-full flex items-center justify-between rounded-xl px-2.5 py-1.5 ${
+                            activeL1 === 'workflow'
+                              ? 'bg-surface-elevated'
+                              : 'hover:bg-surface-elevated'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <Package className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                            <span>编排与协同</span>
+                          </span>
+                          <ChevronRight className="w-3.5 h-3.5 text-ink-muted" />
+                        </button>
+
+                        {activeL1 === 'workflow' && (
+                          <div
+                            onMouseEnter={cancelMenuClose}
+                            onWheel={(e) => e.stopPropagation()}
+                            className={`absolute top-0 z-[920] ${
+                              flipL2Left ? 'right-full pr-1.5' : 'left-full pl-1.5'
+                            }`}
+                          >
+                            <div className="vd-glass-strong w-44 rounded-xl p-1.5 space-y-0.5">
+                              {catalog.workflowProtos.map((proto) => (
+                                <button
+                                  key={proto.prototypeId}
+                                  type="button"
+                                  title={proto.description}
                                   onClick={() => void spawnAtCtx(proto)}
                                   className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 hover:bg-surface-elevated"
                                 >
@@ -1355,6 +1508,34 @@ export function DumbCanvasViewport({
                     >
                       <Maximize2 className="w-3.5 h-3.5 text-ink-secondary" />
                       适应屏幕
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void autoLayoutCanvas('LR', true).then(() => {
+                          fitViewport(vpSize.width, vpSize.height);
+                          pushToast('已完成横向自动重排布局', 'success');
+                        });
+                        closeAllMenus();
+                      }}
+                      className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 hover:bg-surface-elevated"
+                    >
+                      <LayoutGrid className="w-3.5 h-3.5 text-sky-400" />
+                      自动重排布局 (横向 LR)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void autoLayoutCanvas('TB', true).then(() => {
+                          fitViewport(vpSize.width, vpSize.height);
+                          pushToast('已完成纵向自动重排布局', 'success');
+                        });
+                        closeAllMenus();
+                      }}
+                      className="w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 hover:bg-surface-elevated"
+                    >
+                      <LayoutGrid className="w-3.5 h-3.5 text-emerald-400" />
+                      自动重排布局 (纵向 TB)
                     </button>
                   </div>
                 ) : (

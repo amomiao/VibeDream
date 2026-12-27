@@ -1,0 +1,68 @@
+{
+  "id": "swf_contact_sheet_default",
+  "name": "SWF 资产拆包与 6×6 审图",
+  "category": "asset",
+  "description": "自动解包 SWF 透明位图、裁剪透明边缘并生成审图 Contact Sheet 与无损 PNG。",
+  "timeout_ms": 180000,
+  "input_limits": {
+    "image": 0,
+    "video": 0,
+    "audio": 0,
+    "text": 1
+  },
+  "parameters": {
+    "frame_policy": "front_40",
+    "trim_alpha": "true",
+    "export_format": "png_lossless",
+    "sheet_cols": "6",
+    "max_items": "36"
+  },
+  "parameter_schemas": {
+    "frame_policy": {
+      "label": "选帧策略",
+      "control_type": "chips",
+      "options": [
+        "front_40",
+        "largest",
+        "multi_sample"
+      ],
+      "option_labels": {
+        "front_40": "正3/4视角(~40%帧)",
+        "largest": "最大尺寸帧(建筑优先)",
+        "multi_sample": "多帧采样对比"
+      }
+    },
+    "trim_alpha": {
+      "label": "自动裁剪透明黑边",
+      "control_type": "boolean"
+    },
+    "export_format": {
+      "label": "导出资产格式",
+      "control_type": "chips",
+      "options": [
+        "png_lossless",
+        "webp_compact"
+      ],
+      "option_labels": {
+        "png_lossless": "无损 PNG (Unity 正式)",
+        "webp_compact": "WebP 紧凑图集 (Web 原型)"
+      }
+    },
+    "sheet_cols": {
+      "label": "拼图每行列数",
+      "control_type": "range",
+      "min": 4,
+      "max": 10,
+      "step": 1,
+      "unit": "列"
+    },
+    "max_items": {
+      "label": "最大抽检资产数",
+      "control_type": "range",
+      "min": 6,
+      "max": 64,
+      "step": 6,
+      "unit": "个"
+    }
+  }
+}

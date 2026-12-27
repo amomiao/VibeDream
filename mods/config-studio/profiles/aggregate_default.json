@@ -1,0 +1,93 @@
+{
+  "id": "aggregate_default",
+  "name": "多实例聚合 · 按 Schema 分组展开",
+  "category": "reverse",
+  "description": "调用原生 IRWorkflowHelper.Aggregate 输出 Giant IR 与字段观察统计，自动展开 [[items]]/[[nodes]] 数组聚合出真正的类 Schema。",
+  "timeout_ms": 90000,
+  "input_limits": {
+    "image": 0,
+    "video": 0,
+    "audio": 0,
+    "text": 4
+  },
+  "parameters": {
+    "scope_mode": "group_by_path_pattern",
+    "array_policy": "auto_expand_items",
+    "exclude_noise_mode": "i18n_and_meta",
+    "map_collapse_threshold": "24",
+    "auto_translate": "true",
+    "max_instances_per_group": "0",
+    "max_materialize_groups": "10",
+    "materialize_modules": "true",
+    "expand_nested_objects": "true"
+  },
+  "parameter_schemas": {
+    "scope_mode": {
+      "label": "聚合分组策略",
+      "control_type": "chips",
+      "options": ["group_by_path_pattern", "group_by_schema", "merge_all"],
+      "option_labels": {
+        "group_by_path_pattern": "按目录路径模式聚类（大工程推荐）",
+        "group_by_schema": "按复合后缀分组聚合",
+        "merge_all": "合并为单个大类"
+      }
+    },
+    "array_policy": {
+      "label": "集合数组处理策略",
+      "control_type": "select",
+      "options": ["auto_expand_items", "positional"],
+      "option_labels": {
+        "auto_expand_items": "自动展开 items/nodes 数组为类实例",
+        "positional": "原版文件级按位置观察"
+      }
+    },
+    "exclude_noise_mode": {
+      "label": "噪音目录过滤",
+      "control_type": "chips",
+      "options": ["i18n_and_meta", "none"],
+      "option_labels": {
+        "i18n_and_meta": "排除 i18n/文档/模板目录（推荐）",
+        "none": "保留全部文件"
+      }
+    },
+    "map_collapse_threshold": {
+      "label": "动态字典自动折叠阈值",
+      "control_type": "chips",
+      "options": ["24", "48", "0"],
+      "option_labels": {
+        "24": "超过 24 键折叠为 Map（推荐）",
+        "48": "超过 48 键折叠为 Map",
+        "0": "不折叠（展开全部键）"
+      }
+    },
+    "auto_translate": {
+      "label": "自动注入中文译名与说明（不改原键）",
+      "control_type": "boolean"
+    },
+    "max_instances_per_group": {
+      "label": "每组最大采样实例数",
+      "control_type": "chips",
+      "options": ["0", "50", "200"],
+      "option_labels": {
+        "0": "全量（不采样）",
+        "50": "50 份采样",
+        "200": "200 份采样"
+      }
+    },
+    "max_materialize_groups": {
+      "label": "画布最多物化配置类数",
+      "control_type": "range",
+      "min": 1,
+      "max": 20,
+      "step": 1
+    },
+    "materialize_modules": {
+      "label": "自动在画布物化配置类模块",
+      "control_type": "boolean"
+    },
+    "expand_nested_objects": {
+      "label": "展开嵌套子对象并生成关联连线",
+      "control_type": "boolean"
+    }
+  }
+}

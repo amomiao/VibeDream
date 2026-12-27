@@ -1,0 +1,27 @@
+{
+  "id": "instantiate_default",
+  "name": "模板实例化 · 严格省略未设默认",
+  "category": "forward",
+  "description": "基于上游配置类 .irt/.ir 生成实例文档，严格省略未设默认值的标量字段，绝不写入魔法空值。",
+  "timeout_ms": 60000,
+  "input_limits": {
+    "image": 0,
+    "video": 0,
+    "audio": 0,
+    "text": 3
+  },
+  "parameters": {
+    "materialize_instance": "true",
+    "expand_nested_objects": "false"
+  },
+  "parameter_schemas": {
+    "materialize_instance": {
+      "label": "将实例同步物化为画布模块节点",
+      "control_type": "boolean"
+    },
+    "expand_nested_objects": {
+      "label": "同时展开实例嵌套子对象",
+      "control_type": "boolean"
+    }
+  }
+}

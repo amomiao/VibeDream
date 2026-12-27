@@ -1,0 +1,1106 @@
+{
+    "templateId":  "game-dev-3d-strategy-qa",
+    "name":  "中重度 3D 战略 / RTS · 前端前置 + 后端补厚双轨工作台",
+    "description":  "面向 3D 大战略/RTS/4X/领主建设的全套工作台：强制 Loop 0 前端 LookDev + 1080P HUD 审图前置（未过审不写重后端），中段补齐后端 5 大工程底座与 4 大领域模块，尾段挂载 4 重自动化门禁与 3 个人机 QA 节点；自带 3 张子画布（里程碑时间盒 / 视觉审图 / 后端性能闭环）。",
+    "category":  "游戏开发",
+    "requiredMods":  [
+                         "core",
+                         "game-dev"
+                     ],
+    "seedNodes":  [
+                      {
+                          "refKey":  "grp_stage0",
+                          "prototypeId":  "core.group",
+                          "title":  "Stage 0 · 开工总纲、剧本与全局口径",
+                          "x":  -380,
+                          "y":  180,
+                          "width":  1565,
+                          "height":  610,
+                          "group":  {
+                                        "fillColor":  "rgba(245, 158, 11, 0.07)",
+                                        "stageTag":  "Stage 0",
+                                        "collapsed":  false
+                                    }
+                      },
+                      {
+                          "refKey":  "grp_loop0",
+                          "prototypeId":  "core.group",
+                          "title":  "Loop 0 · 前端 LookDev + HUD 独立闭环",
+                          "x":  1195,
+                          "y":  -40,
+                          "width":  1545,
+                          "height":  1130,
+                          "group":  {
+                                        "fillColor":  "rgba(236, 72, 153, 0.07)",
+                                        "stageTag":  "Loop 0",
+                                        "collapsed":  false
+                                    }
+                      },
+                      {
+                          "refKey":  "grp_stage2",
+                          "prototypeId":  "core.group",
+                          "title":  "Stage 2 · 后端 5 大底座 + 4 领域 + 防偷懒表现",
+                          "x":  2755,
+                          "y":  -220,
+                          "width":  1530,
+                          "height":  960,
+                          "group":  {
+                                        "fillColor":  "rgba(59, 130, 246, 0.07)",
+                                        "stageTag":  "Stage 2",
+                                        "collapsed":  false
+                                    }
+                      },
+                      {
+                          "refKey":  "grp_stage3",
+                          "prototypeId":  "core.group",
+                          "title":  "Stage 3 · 自动化门禁、诚实交付清单与终审",
+                          "x":  4295,
+                          "y":  -110,
+                          "width":  2015,
+                          "height":  910,
+                          "group":  {
+                                        "fillColor":  "rgba(16, 185, 129, 0.07)",
+                                        "stageTag":  "Stage 3",
+                                        "collapsed":  false
+                                    }
+                      },
+                      {
+                          "refKey":  "grp_portals",
+                          "prototypeId":  "core.group",
+                          "title":  "子画布导航入口（双击传送门钻入）",
+                          "x":  -380,
+                          "y":  830,
+                          "width":  1160,
+                          "height":  220,
+                          "group":  {
+                                        "fillColor":  "rgba(56, 189, 248, 0.06)",
+                                        "stageTag":  "Portals",
+                                        "collapsed":  false
+                                    }
+                      },
+                      {
+                          "refKey":  "charter",
+                          "prototypeId":  "game-dev.preset.mission_charter",
+                          "title":  "0. 开工总纲 · 自主授权、工具赋能与诚实交付契约",
+                          "x":  -340,
+                          "y":  260
+                      },
+                      {
+                          "refKey":  "proj_dir",
+                          "prototypeId":  "core.file.folder",
+                          "title":  "工程目录 · 目标 3D 交付工程根",
+                          "x":  -340,
+                          "y":  560,
+                          "width":  320,
+                          "height":  170,
+                          "filePath":  ""
+                      },
+                      {
+                          "refKey":  "brief",
+                          "prototypeId":  "core.text",
+                          "title":  "项目剧本与终局目标",
+                          "x":  40,
+                          "y":  280,
+                          "textContent":  "# 项目核心剧本与终局目标\n在此填写世界观、核心玩法循环、难度档位与单局目标时长。\n开工后 Agent 读取「开工总纲」与本剧本：autonomous_start 模式直接按推荐项开干不等确认；qa_gate_stop 模式先扫描 \u0027?\u0027 项发一轮选择题。"
+                      },
+                      {
+                          "refKey":  "qa1",
+                          "prototypeId":  "game-dev.qa.missing_params",
+                          "title":  "QA 1 · 开工缺省项并行问答",
+                          "x":  430,
+                          "y":  300
+                      },
+                      {
+                          "refKey":  "dd",
+                          "prototypeId":  "game-dev.preset.data_dictionary",
+                          "title":  "单一事实源 · 全局数据字典与存档契约",
+                          "x":  820,
+                          "y":  280
+                      },
+                      {
+                          "refKey":  "lookdev",
+                          "prototypeId":  "game-dev.preset.lookdev_3d",
+                          "title":  "Loop 0 前端 · 引擎内 3D LookDev 定调",
+                          "x":  1220,
+                          "y":  40
+                      },
+                      {
+                          "refKey":  "hud",
+                          "prototypeId":  "game-dev.preset.hud_contract",
+                          "title":  "Loop 0 前端 · 1080P ScreenSpaceCamera HUD壳子",
+                          "x":  1220,
+                          "y":  300
+                      },
+                      {
+                          "refKey":  "art",
+                          "prototypeId":  "game-dev.preset.art_tokens",
+                          "title":  "Loop 0 前端 · 视觉定调与色板",
+                          "x":  1220,
+                          "y":  560
+                      },
+                      {
+                          "refKey":  "media",
+                          "prototypeId":  "game-dev.preset.media_toolchain",
+                          "title":  "Loop 0 前端 · 建模/绘图/音频与内嵌字体授权",
+                          "x":  1220,
+                          "y":  820
+                      },
+                      {
+                          "refKey":  "cam",
+                          "prototypeId":  "game-dev.preset.camera_rig",
+                          "title":  "Loop 0 前端 · 双相机原型与小地图视窗",
+                          "x":  1600,
+                          "y":  180
+                      },
+                      {
+                          "refKey":  "cap0",
+                          "prototypeId":  "game-dev.unity_playmode_capture",
+                          "title":  "Loop 0 执行 · 早期 LookDev 整帧抓拍(世界+HUD)",
+                          "x":  1980,
+                          "y":  180
+                      },
+                      {
+                          "refKey":  "gate0",
+                          "prototypeId":  "core.human_gate",
+                          "title":  "Loop 0 前端审美放行门禁 (未过审不写重后端!)",
+                          "x":  2380,
+                          "y":  200,
+                          "width":  320,
+                          "height":  210,
+                          "humanGate":  {
+                                            "gateMode":  "pause_for_human",
+                                            "approvalStatus":  "pending",
+                                            "humanFeedback":  "",
+                                            "writeBlackboardKey":  "lookdev_passed",
+                                            "promptSummary":  "审阅早期 3D LookDev 光照、色板与 1080P ScreenSpaceCamera HUD 排版；无人值守模式可切为 auto_pass"
+                                        }
+                      },
+                      {
+                          "refKey":  "arch",
+                          "prototypeId":  "game-dev.preset.arch_boundaries",
+                          "title":  "上轨后端 · 程序集分层(.asmdef)与纯逻辑边界",
+                          "x":  2780,
+                          "y":  -140
+                      },
+                      {
+                          "refKey":  "hub",
+                          "prototypeId":  "game-dev.preset.reuse_and_hub",
+                          "title":  "上轨后端 · 本地复用库与活体桥清单",
+                          "x":  2780,
+                          "y":  120
+                      },
+                      {
+                          "refKey":  "sim",
+                          "prototypeId":  "game-dev.preset.core_simulation",
+                          "title":  "上轨后端 · 句柄/空间索引/20Hz MSPT时钟",
+                          "x":  3160,
+                          "y":  0
+                      },
+                      {
+                          "refKey":  "dom_world",
+                          "prototypeId":  "game-dev.preset.domain_world_factions",
+                          "title":  "上轨领域 · 世界地图、剧本与多势力外交",
+                          "x":  3540,
+                          "y":  -160
+                      },
+                      {
+                          "refKey":  "dom_tech",
+                          "prototypeId":  "game-dev.preset.domain_tech_logistics",
+                          "title":  "上轨领域 · 经济循环、科技树与建造扩张",
+                          "x":  3540,
+                          "y":  100
+                      },
+                      {
+                          "refKey":  "dom_event",
+                          "prototypeId":  "game-dev.preset.domain_event_director",
+                          "title":  "上轨领域 · 突发事件导演与外部威胁波次",
+                          "x":  3920,
+                          "y":  -160
+                      },
+                      {
+                          "refKey":  "dom_combat",
+                          "prototypeId":  "game-dev.preset.domain_tts_combat_3d",
+                          "title":  "上轨领域 · 单位AI、寻路、战斗与特色联动",
+                          "x":  3920,
+                          "y":  100
+                      },
+                      {
+                          "refKey":  "ik",
+                          "prototypeId":  "game-dev.preset.character_ik",
+                          "title":  "下轨表现 · 3D贴地/IK、编队与弹道打击感",
+                          "x":  2780,
+                          "y":  440
+                      },
+                      {
+                          "refKey":  "inp",
+                          "prototypeId":  "game-dev.preset.input_feel",
+                          "title":  "下轨交互 · 键鼠微操、输入缓冲与防穿透栈",
+                          "x":  3160,
+                          "y":  440
+                      },
+                      {
+                          "refKey":  "perf",
+                          "prototypeId":  "game-dev.preset.engine_guardrails",
+                          "title":  "下轨红线 · 6条实机性能红线与多槽位存档",
+                          "x":  3540,
+                          "y":  440
+                      },
+                      {
+                          "refKey":  "play4",
+                          "prototypeId":  "game-dev.preset.playtest_scenarios",
+                          "title":  "验收预设 · 4大玩家实机验收场景",
+                          "x":  3920,
+                          "y":  440
+                      },
+                      {
+                          "refKey":  "qa2",
+                          "prototypeId":  "game-dev.qa.dynamic_module_expansion",
+                          "title":  "QA 2 · 开发中途动态扩模闸门",
+                          "x":  4320,
+                          "y":  -40
+                      },
+                      {
+                          "refKey":  "exec_core",
+                          "prototypeId":  "game-dev.core_test_gate",
+                          "title":  "执行 · Core 离线单测与长周期经济模拟",
+                          "x":  4320,
+                          "y":  220
+                      },
+                      {
+                          "refKey":  "exec_cap",
+                          "prototypeId":  "game-dev.unity_playmode_capture",
+                          "title":  "执行 · 联调实机整帧抓拍(世界+HUD)",
+                          "x":  4720,
+                          "y":  220
+                      },
+                      {
+                          "refKey":  "exec_diff",
+                          "prototypeId":  "game-dev.visual_diff_gate",
+                          "title":  "执行 · 双图卷帘 Diff(对照Loop0基准)",
+                          "x":  5120,
+                          "y":  80
+                      },
+                      {
+                          "refKey":  "exec_fps",
+                          "prototypeId":  "game-dev.perf_sample_gate",
+                          "title":  "执行 · 实机帧率/MSPT/0报错门禁",
+                          "x":  5120,
+                          "y":  340
+                      },
+                      {
+                          "refKey":  "qa3",
+                          "prototypeId":  "game-dev.qa.milestone_review",
+                          "title":  "QA 3 · 里程碑实机审阅与纠偏",
+                          "x":  5520,
+                          "y":  130
+                      },
+                      {
+                          "refKey":  "delivery_checklist",
+                          "prototypeId":  "core.checklist",
+                          "title":  "交付核查单 · 4大场景与三分栏诚实交付",
+                          "x":  5520,
+                          "y":  420,
+                          "width":  380,
+                          "height":  330,
+                          "checklist":  [
+                                            {
+                                                "id":  "chk_loop0_lookdev",
+                                                "text":  "Loop 0 前端 LookDev + 1080P ScreenSpaceCamera HUD 抓拍过审",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "chk_scene1_open",
+                                                "text":  "场景1：首次打开 3 秒懂下一步、选前看懂改什么、减少常驻小字、缩小录屏清晰",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "chk_scene2_upgrade",
+                                                "text":  "场景2：同存档同目标升级前后实测耗时对比（禁目标同步涨血抵消/禁无效升级扣钱）",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "chk_scene3_ops",
+                                                "text":  "场景3：点按/长按/快捷键实测有效，后期混战无闪白/震屏/重复音效轰炸",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "chk_scene4_stuck",
+                                                "text":  "场景4：新玩家弯路容错、不可逆操作确认前看清失/留/得且可取消、新档实玩退出读档",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "chk_sim_dual",
+                                                "text":  "同源规则双策略模拟（对比「认真规划」vs「随手乱点」差距并回实机查卡点）",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "chk_clean_boot",
+                                                "text":  "工程内嵌字体、全相对路径、清理调试插件与缓存、干净冷启动与退出零资源泄漏",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            },
+                                            {
+                                                "id":  "chk_delivery_doc",
+                                                "text":  "交付三分栏《交付说明.md》（①实玩过的 / ②仅模拟的 / ③未验证的 + 已知问题）",
+                                                "status":  "todo",
+                                                "note":  ""
+                                            }
+                                        ]
+                      },
+                      {
+                          "refKey":  "gate1",
+                          "prototypeId":  "core.human_gate",
+                          "title":  "螺旋里程碑放行门禁 (True下阶段/False纠偏)",
+                          "x":  5950,
+                          "y":  220,
+                          "width":  320,
+                          "height":  210,
+                          "humanGate":  {
+                                            "gateMode":  "pause_for_human",
+                                            "approvalStatus":  "pending",
+                                            "humanFeedback":  "",
+                                            "writeBlackboardKey":  "milestone_passed",
+                                            "promptSummary":  "核对实机整帧截图、Core单测、帧率0报错与 8 项交付核查单；无人值守模式可切为 auto_pass"
+                                        }
+                      },
+                      {
+                          "refKey":  "portal_ms",
+                          "prototypeId":  "core.canvas_portal",
+                          "title":  "传送门 · 里程碑与时间盒",
+                          "x":  -340,
+                          "y":  890,
+                          "width":  320,
+                          "height":  130,
+                          "targetCanvasId":  "milestones_5h"
+                      },
+                      {
+                          "refKey":  "portal_vis",
+                          "prototypeId":  "core.canvas_portal",
+                          "title":  "传送门 · 视觉审图子画布",
+                          "x":  40,
+                          "y":  890,
+                          "width":  320,
+                          "height":  130,
+                          "targetCanvasId":  "visual_lookdev_suite"
+                      },
+                      {
+                          "refKey":  "portal_be",
+                          "prototypeId":  "core.canvas_portal",
+                          "title":  "传送门 · 后端压测闭环",
+                          "x":  420,
+                          "y":  890,
+                          "width":  320,
+                          "height":  130,
+                          "targetCanvasId":  "backend_perf_qa"
+                      }
+                  ],
+    "seedEdges":  [
+                      {
+                          "sourceRefKey":  "proj_dir",
+                          "targetRefKey":  "charter",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "绑定目标工程根目录"
+                      },
+                      {
+                          "sourceRefKey":  "charter",
+                          "targetRefKey":  "brief",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "自主开工授权与时长/引擎/工具边界"
+                      },
+                      {
+                          "sourceRefKey":  "charter",
+                          "targetRefKey":  "media",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "授权主动调用建模/绘图/音频/内嵌字体"
+                      },
+                      {
+                          "sourceRefKey":  "brief",
+                          "targetRefKey":  "qa1",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "剧本与手填约束"
+                      },
+                      {
+                          "sourceRefKey":  "qa1",
+                          "targetRefKey":  "dd",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "锁死全局口径"
+                      },
+                      {
+                          "sourceRefKey":  "dd",
+                          "targetRefKey":  "lookdev",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "先建前端视觉空壳"
+                      },
+                      {
+                          "sourceRefKey":  "dd",
+                          "targetRefKey":  "hud",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "先建1080P HUD壳子"
+                      },
+                      {
+                          "sourceRefKey":  "art",
+                          "targetRefKey":  "lookdev",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "5组色板与字号底线"
+                      },
+                      {
+                          "sourceRefKey":  "art",
+                          "targetRefKey":  "hud",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "暗色毛玻璃+细金边"
+                      },
+                      {
+                          "sourceRefKey":  "media",
+                          "targetRefKey":  "lookdev",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "3D网格/纹理/音频/内嵌字体"
+                      },
+                      {
+                          "sourceRefKey":  "lookdev",
+                          "targetRefKey":  "cam",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "星图/场景光照"
+                      },
+                      {
+                          "sourceRefKey":  "hud",
+                          "targetRefKey":  "cam",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "ScreenSpaceCamera绑定"
+                      },
+                      {
+                          "sourceRefKey":  "cam",
+                          "targetRefKey":  "cap0",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "60分钟内出首张整帧图"
+                      },
+                      {
+                          "sourceRefKey":  "cap0",
+                          "targetRefKey":  "gate0",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "呈递早期视觉定调图"
+                      },
+                      {
+                          "sourceRefKey":  "gate0",
+                          "targetRefKey":  "lookdev",
+                          "semanticKind":  "normal",
+                          "branchKind":  "falseBranch",
+                          "label":  "False · 打回重调画风/排版"
+                      },
+                      {
+                          "sourceRefKey":  "gate0",
+                          "targetRefKey":  "arch",
+                          "semanticKind":  "normal",
+                          "branchKind":  "trueBranch",
+                          "label":  "True · 视觉锁定，启动后端"
+                      },
+                      {
+                          "sourceRefKey":  "gate0",
+                          "targetRefKey":  "hub",
+                          "semanticKind":  "normal",
+                          "branchKind":  "trueBranch",
+                          "label":  "True · 挂载本机复用库"
+                      },
+                      {
+                          "sourceRefKey":  "gate0",
+                          "targetRefKey":  "ik",
+                          "semanticKind":  "normal",
+                          "branchKind":  "trueBranch",
+                          "label":  "True · 联调下轨表现"
+                      },
+                      {
+                          "sourceRefKey":  "arch",
+                          "targetRefKey":  "sim",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "Pure Core 零引擎依赖"
+                      },
+                      {
+                          "sourceRefKey":  "hub",
+                          "targetRefKey":  "sim",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "复用基座无冲突装配"
+                      },
+                      {
+                          "sourceRefKey":  "sim",
+                          "targetRefKey":  "dom_world",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "地图/外交底座"
+                      },
+                      {
+                          "sourceRefKey":  "sim",
+                          "targetRefKey":  "dom_tech",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "经济/科技底座"
+                      },
+                      {
+                          "sourceRefKey":  "dom_world",
+                          "targetRefKey":  "dom_event",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "态势与威胁触发"
+                      },
+                      {
+                          "sourceRefKey":  "dom_tech",
+                          "targetRefKey":  "dom_combat",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "解锁兵种与支援"
+                      },
+                      {
+                          "sourceRefKey":  "dom_event",
+                          "targetRefKey":  "qa2",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "阶段切换检查扩模"
+                      },
+                      {
+                          "sourceRefKey":  "dom_combat",
+                          "targetRefKey":  "qa2",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "阶段切换检查扩模"
+                      },
+                      {
+                          "sourceRefKey":  "ik",
+                          "targetRefKey":  "inp",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "操控与表现联动"
+                      },
+                      {
+                          "sourceRefKey":  "inp",
+                          "targetRefKey":  "perf",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "输入与6条性能红线"
+                      },
+                      {
+                          "sourceRefKey":  "perf",
+                          "targetRefKey":  "play4",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "4大场景验收契约"
+                      },
+                      {
+                          "sourceRefKey":  "qa2",
+                          "targetRefKey":  "exec_core",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "补齐模块后跑单测"
+                      },
+                      {
+                          "sourceRefKey":  "perf",
+                          "targetRefKey":  "exec_core",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "存档与离线模拟门禁"
+                      },
+                      {
+                          "sourceRefKey":  "exec_core",
+                          "targetRefKey":  "exec_cap",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "单测全绿后联调抓拍"
+                      },
+                      {
+                          "sourceRefKey":  "play4",
+                          "targetRefKey":  "exec_cap",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "4大场景关键帧"
+                      },
+                      {
+                          "sourceRefKey":  "play4",
+                          "targetRefKey":  "delivery_checklist",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "4大场景与交付核查项"
+                      },
+                      {
+                          "sourceRefKey":  "cap0",
+                          "targetRefKey":  "exec_diff",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "Loop 0 Golden Reference"
+                      },
+                      {
+                          "sourceRefKey":  "exec_cap",
+                          "targetRefKey":  "exec_diff",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "联机/实机最新截图"
+                      },
+                      {
+                          "sourceRefKey":  "exec_cap",
+                          "targetRefKey":  "exec_fps",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "触发60帧采样+0报错扫描"
+                      },
+                      {
+                          "sourceRefKey":  "exec_diff",
+                          "targetRefKey":  "qa3",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "双图卷帘与热力图"
+                      },
+                      {
+                          "sourceRefKey":  "exec_fps",
+                          "targetRefKey":  "qa3",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "FPS/MSPT/0报错回执"
+                      },
+                      {
+                          "sourceRefKey":  "delivery_checklist",
+                          "targetRefKey":  "gate1",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "8项交付核查结果"
+                      },
+                      {
+                          "sourceRefKey":  "qa3",
+                          "targetRefKey":  "gate1",
+                          "semanticKind":  "normal",
+                          "branchKind":  "default",
+                          "label":  "人类审阅结果"
+                      },
+                      {
+                          "sourceRefKey":  "gate1",
+                          "targetRefKey":  "qa2",
+                          "semanticKind":  "normal",
+                          "branchKind":  "falseBranch",
+                          "label":  "False · 携反馈定点微调"
+                      }
+                  ],
+    "subCanvases":  [
+                        {
+                            "canvasKey":  "milestones_5h",
+                            "title":  "开发里程碑与时间盒 (Loop 0 -\u003e 终审)",
+                            "description":  "按 5 小时深度测试拆解的 5 阶段执行节奏与人类介入点。",
+                            "seedNodes":  [
+                                              {
+                                                  "refKey":  "m0",
+                                                  "prototypeId":  "core.text",
+                                                  "title":  "00:00-00:20 · QA1 拍板与数据字典",
+                                                  "x":  40,
+                                                  "y":  80,
+                                                  "textContent":  "1. 扫描所有 \u0027?\u0027 字段向人类发 1 轮最多 5 题选择题。\n2. 固化《全局数据字典》（资源Key、阵营值域、实体ID、交接包、SaveGameRoot）。"
+                                              },
+                                              {
+                                                  "refKey":  "m1",
+                                                  "prototypeId":  "core.text",
+                                                  "title":  "00:20-01:10 · [前置] Loop 0 前端 LookDev + HUD 审图",
+                                                  "x":  430,
+                                                  "y":  80,
+                                                  "textContent":  "1. 先于所有重后端，搭建 3D 场景底图/光照 + 1080P ScreenSpaceCamera HUD 壳子 + 双相机。\n2. 跑 Loop 0 整帧抓拍并由视觉子代理/人类拍板放行（lookdev_passed=true）。"
+                                              },
+                                              {
+                                                  "refKey":  "m2",
+                                                  "prototypeId":  "core.text",
+                                                  "title":  "01:10-03:00 · 后端底座 + 战略/经济核心全闭环",
+                                                  "x":  820,
+                                                  "y":  80,
+                                                  "textContent":  "1. 落地 .asmdef 隔离、本地复用库挂载、世代句柄与 20Hz MSPT 时钟。\n2. 实现世界/外交/科技/经济/事件并跑通 Core 离线单测与 10h 数值模拟。"
+                                              },
+                                              {
+                                                  "refKey":  "m3",
+                                                  "prototypeId":  "core.text",
+                                                  "title":  "03:00-04:20 · 3D 战区/TTS 战斗与表现联调",
+                                                  "x":  1210,
+                                                  "y":  80,
+                                                  "textContent":  "1. 落地 3D 贴地/IK/编队/弹道/输入缓冲/TTS 暂停预览线与战果回写。\n2. 跑实机整帧抓拍、双图 Diff 与 60 帧性能 0 报错门禁。"
+                                              },
+                                              {
+                                                  "refKey":  "m4",
+                                                  "prototypeId":  "core.text",
+                                                  "title":  "04:20-05:00 · 4大玩家场景与诚实交付",
+                                                  "x":  1600,
+                                                  "y":  80,
+                                                  "textContent":  "1. 走通首次打开/升级对照/连续操作/受挫读档 4 大场景。\n2. 交付干净可运行工程 +《需求设计文档.md》+ 诚实区分亲验/模拟/未验的《验收说明.md》。"
+                                              }
+                                          ],
+                            "seedEdges":  [
+                                              {
+                                                  "sourceRefKey":  "m0",
+                                                  "targetRefKey":  "m1",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "口径锁死 -\u003e 前端前置"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "m1",
+                                                  "targetRefKey":  "m2",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "lookdev_passed=true"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "m2",
+                                                  "targetRefKey":  "m3",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "core_tests_passed=true"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "m3",
+                                                  "targetRefKey":  "m4",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "perf_passed=true"
+                                              }
+                                          ]
+                        },
+                        {
+                            "canvasKey":  "visual_lookdev_suite",
+                            "title":  "视觉定调与 Contact Sheet 审图子画布",
+                            "description":  "集中管理色板、素材拆包 Contact Sheet 选帧、1080P 整帧抓拍与双图卷帘 Diff。",
+                            "seedNodes":  [
+                                              {
+                                                  "refKey":  "v_art",
+                                                  "prototypeId":  "game-dev.preset.art_tokens",
+                                                  "title":  "色板与字号规范",
+                                                  "x":  40,
+                                                  "y":  120
+                                              },
+                                              {
+                                                  "refKey":  "v_media",
+                                                  "prototypeId":  "game-dev.preset.media_toolchain",
+                                                  "title":  "资产拆包与程序化音画授权",
+                                                  "x":  40,
+                                                  "y":  380
+                                              },
+                                              {
+                                                  "refKey":  "v_sheet",
+                                                  "prototypeId":  "game-dev.asset_contact_sheet",
+                                                  "title":  "执行 · 6x6 Contact Sheet 选帧审图",
+                                                  "x":  440,
+                                                  "y":  380
+                                              },
+                                              {
+                                                  "refKey":  "v_cap",
+                                                  "prototypeId":  "game-dev.unity_playmode_capture",
+                                                  "title":  "执行 · 1080P 世界+HUD 抓拍",
+                                                  "x":  440,
+                                                  "y":  120
+                                              },
+                                              {
+                                                  "refKey":  "v_diff",
+                                                  "prototypeId":  "game-dev.visual_diff_gate",
+                                                  "title":  "执行 · 双图卷帘视觉 Diff 门禁",
+                                                  "x":  860,
+                                                  "y":  240
+                                              }
+                                          ],
+                            "seedEdges":  [
+                                              {
+                                                  "sourceRefKey":  "v_art",
+                                                  "targetRefKey":  "v_cap",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "色板与低饱和背景"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "v_media",
+                                                  "targetRefKey":  "v_sheet",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "选帧裁透明边"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "v_sheet",
+                                                  "targetRefKey":  "v_cap",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "校验通过后导入引擎"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "v_cap",
+                                                  "targetRefKey":  "v_diff",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "当前实机图"
+                                              }
+                                          ]
+                        },
+                        {
+                            "canvasKey":  "backend_perf_qa",
+                            "title":  "后端架构与性能压测闭环子画布",
+                            "description":  "挂载纯逻辑架构分层、本地复用库、20Hz MSPT 时钟与 6 条实机性能门禁。",
+                            "mountTemplateId":  "game-dev-backend-qa-subcanvas",
+                            "seedNodes":  [
+                                              {
+                                                  "refKey":  "b_proj_dir",
+                                                  "prototypeId":  "core.file.folder",
+                                                  "title":  "工程目录 · 目标引擎根目录",
+                                                  "x":  40,
+                                                  "y":  480,
+                                                  "width":  320,
+                                                  "height":  160,
+                                                  "filePath":  ""
+                                              },
+                                              {
+                                                  "refKey":  "b_dd",
+                                                  "prototypeId":  "game-dev.preset.data_dictionary",
+                                                  "title":  "单一事实源 · 全局数据字典与存档契约",
+                                                  "x":  40,
+                                                  "y":  220
+                                              },
+                                              {
+                                                  "refKey":  "b_arch",
+                                                  "prototypeId":  "game-dev.preset.arch_boundaries",
+                                                  "title":  "后端底座 · 程序集分层(.asmdef)与纯逻辑边界",
+                                                  "x":  420,
+                                                  "y":  60
+                                              },
+                                              {
+                                                  "refKey":  "b_hub",
+                                                  "prototypeId":  "game-dev.preset.reuse_and_hub",
+                                                  "title":  "后端底座 · 本地复用库与活体桥清单",
+                                                  "x":  420,
+                                                  "y":  340
+                                              },
+                                              {
+                                                  "refKey":  "b_sim",
+                                                  "prototypeId":  "game-dev.preset.core_simulation",
+                                                  "title":  "后端底座 · 世代句柄/空间索引/20Hz MSPT时钟",
+                                                  "x":  800,
+                                                  "y":  200
+                                              },
+                                              {
+                                                  "refKey":  "b_perf",
+                                                  "prototypeId":  "game-dev.preset.engine_guardrails",
+                                                  "title":  "性能红线 · 6条实机红线与存档交付",
+                                                  "x":  1180,
+                                                  "y":  60
+                                              },
+                                              {
+                                                  "refKey":  "b_play",
+                                                  "prototypeId":  "game-dev.preset.playtest_scenarios",
+                                                  "title":  "玩家验收 · 4大实机验收场景",
+                                                  "x":  1180,
+                                                  "y":  340
+                                              },
+                                              {
+                                                  "refKey":  "b_checklist",
+                                                  "prototypeId":  "core.checklist",
+                                                  "title":  "6 条 Profiler 性能红线核查单",
+                                                  "x":  1180,
+                                                  "y":  590,
+                                                  "width":  360,
+                                                  "height":  280,
+                                                  "checklist":  [
+                                                                    {
+                                                                        "id":  "perf_1",
+                                                                        "text":  "MaxCatchUp\u003c=2 \u0026 单帧Logic\u003c=14ms，开启MSPT弹性TPS",
+                                                                        "status":  "todo",
+                                                                        "note":  ""
+                                                                    },
+                                                                    {
+                                                                        "id":  "perf_2",
+                                                                        "text":  "禁周期 Destroy+Instantiate UI：独立子Canvas + 原位复用池 + 结构签名守卫",
+                                                                        "status":  "todo",
+                                                                        "note":  ""
+                                                                    },
+                                                                    {
+                                                                        "id":  "perf_3",
+                                                                        "text":  "弹道/火花/飘字全对象池化设上限，禁热路径 CreatePrimitive/字符串哈希",
+                                                                        "status":  "todo",
+                                                                        "note":  ""
+                                                                    },
+                                                                    {
+                                                                        "id":  "perf_4",
+                                                                        "text":  "大军团(\u003e128/\u003e400)自动 2/4 帧错峰 BT；无目标扫描加 0.25s 退避",
+                                                                        "status":  "todo",
+                                                                        "note":  ""
+                                                                    },
+                                                                    {
+                                                                        "id":  "perf_5",
+                                                                        "text":  "全域 ProfilerMarker + 单 bool 性能隔离开关",
+                                                                        "status":  "todo",
+                                                                        "note":  ""
+                                                                    },
+                                                                    {
+                                                                        "id":  "perf_6",
+                                                                        "text":  "Reload Scene Only 下所有 static 在 SubsystemRegistration 显式清理",
+                                                                        "status":  "todo",
+                                                                        "note":  ""
+                                                                    }
+                                                                ]
+                                              },
+                                              {
+                                                  "refKey":  "b_core",
+                                                  "prototypeId":  "game-dev.core_test_gate",
+                                                  "title":  "执行 · Core 离线单测与数值模拟门禁",
+                                                  "x":  1560,
+                                                  "y":  40
+                                              },
+                                              {
+                                                  "refKey":  "b_cap",
+                                                  "prototypeId":  "game-dev.unity_playmode_capture",
+                                                  "title":  "执行 · 引擎实机整帧抓拍(世界+HUD)",
+                                                  "x":  1560,
+                                                  "y":  260
+                                              },
+                                              {
+                                                  "refKey":  "b_fps",
+                                                  "prototypeId":  "game-dev.perf_sample_gate",
+                                                  "title":  "执行 · 实机帧率/MSPT/0报错门禁",
+                                                  "x":  1560,
+                                                  "y":  480
+                                              },
+                                              {
+                                                  "refKey":  "b_gate",
+                                                  "prototypeId":  "core.human_gate",
+                                                  "title":  "后端与性能放行门禁 (True交付/False返工)",
+                                                  "x":  1960,
+                                                  "y":  240,
+                                                  "width":  320,
+                                                  "height":  210,
+                                                  "humanGate":  {
+                                                                    "gateMode":  "pause_for_human",
+                                                                    "approvalStatus":  "pending",
+                                                                    "humanFeedback":  "",
+                                                                    "writeBlackboardKey":  "perf_passed",
+                                                                    "promptSummary":  "核查 Core 单测、1080P 实机抓拍、帧率/0报错门禁与 6 条性能红线核查单；无人值守可切 auto_pass"
+                                                                }
+                                              }
+                                          ],
+                            "seedEdges":  [
+                                              {
+                                                  "sourceRefKey":  "b_proj_dir",
+                                                  "targetRefKey":  "b_dd",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "绑定目标工程根目录"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "b_dd",
+                                                  "targetRefKey":  "b_arch",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "数据模型归属 Data/Core"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "b_dd",
+                                                  "targetRefKey":  "b_hub",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "零符号冲突校验"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "b_arch",
+                                                  "targetRefKey":  "b_sim",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "Pure Core 零引擎依赖"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "b_hub",
+                                                  "targetRefKey":  "b_sim",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "复用基座装配"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "b_sim",
+                                                  "targetRefKey":  "b_perf",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "时钟与0-GC约束"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "b_sim",
+                                                  "targetRefKey":  "b_play",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "行为与存档还原"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "b_perf",
+                                                  "targetRefKey":  "b_core",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "离线单测+模拟"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "b_perf",
+                                                  "targetRefKey":  "b_fps",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "帧率\u003c=16.6ms \u0026 0报错"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "b_checklist",
+                                                  "targetRefKey":  "b_fps",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "6条红线逐项核查"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "b_play",
+                                                  "targetRefKey":  "b_cap",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "4大场景关键帧抓拍"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "b_core",
+                                                  "targetRefKey":  "b_gate",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "core_tests_passed"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "b_cap",
+                                                  "targetRefKey":  "b_gate",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "1080P实机图"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "b_fps",
+                                                  "targetRefKey":  "b_gate",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "default",
+                                                  "label":  "perf_passed"
+                                              },
+                                              {
+                                                  "sourceRefKey":  "b_gate",
+                                                  "targetRefKey":  "b_perf",
+                                                  "semanticKind":  "normal",
+                                                  "branchKind":  "falseBranch",
+                                                  "label":  "False · 按诊断返工"
+                                              }
+                                          ]
+                        }
+                    ],
+    "ownerModId":  "game-dev",
+    "ownerModName":  "游戏开发全链路模组",
+    "tags":  [
+                 "游戏开发"
+             ]
+}

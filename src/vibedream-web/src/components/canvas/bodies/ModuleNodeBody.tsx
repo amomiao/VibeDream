@@ -159,26 +159,41 @@ export function ModuleNodeBody({
           </div>
         ) : (
           node.slots.map((slot) => {
-            const typeInfo = TYPE_BADGE[slot.dataType] ?? {
-              label: slot.dataType,
-              cls: 'bg-slate-600 text-white',
-            };
+            const isMapSummary = Boolean(slot.tags?.['vibe.mapSummary']);
+            const hasConflict = slot.tags?.['agg.conflict'] === 'true';
+            const typeInfo = isMapSummary
+              ? { label: '字典', cls: 'bg-purple-600 text-white' }
+              : (TYPE_BADGE[slot.dataType] ?? {
+                  label: slot.dataType,
+                  cls: 'bg-slate-600 text-white',
+                });
             const valStr = (slot.valuePreview ?? '').trim();
             const isColorWidget = slot.widget === 'color' && HEX_COLOR_RE.test(valStr);
             const pickerHex = valStr.length === 9 ? valStr.slice(0, 7) : valStr;
+            const tooltip = [
+              slot.displayLabel ? `${slot.displayLabel} (${slot.name})` : slot.name,
+              slot.description || '',
+              hasConflict ? '⚠ 聚合检测到多类型冲突' : '',
+              slot.valuePreview ? `值/摘要: ${slot.valuePreview}` : '',
+            ]
+              .filter(Boolean)
+              .join('\n');
 
             return (
               <div
                 key={slot.slotId}
                 data-slot-id={slot.slotId}
-                className="relative h-7 rounded-md border border-line-subtle bg-surface-elevated px-2 flex items-center justify-between gap-2 text-[11px]"
+                title={tooltip}
+                className={`relative h-7 rounded-md border bg-surface-elevated px-2 flex items-center justify-between gap-1.5 text-[11px] ${
+                  hasConflict ? 'border-amber-500/70' : 'border-line-subtle'
+                }`}
               >
                 {/* Left Input Slot Handle */}
                 {slot.allowInput && showPorts && (
                   <button
                     type="button"
                     data-slot-id={slot.slotId}
-                    title={`接入 ${slot.name}`}
+                    title={`接入 ${slot.displayLabel || slot.name}`}
                     onPointerDown={(e) => e.stopPropagation()}
                     onPointerUp={(e) => {
                       e.stopPropagation();
@@ -192,11 +207,26 @@ export function ModuleNodeBody({
                   </button>
                 )}
 
-                <span className="font-semibold text-ink-primary truncate">{slot.name}</span>
+                <div className="flex items-center gap-1 min-w-0 flex-1">
+                  {hasConflict && (
+                    <span
+                      className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
+                      title="存在多类型冲突"
+                    />
+                  )}
+                  <span className="font-semibold text-ink-primary truncate">
+                    {slot.displayLabel || slot.name}
+                  </span>
+                  {slot.displayLabel && slot.displayLabel !== slot.name && (
+                    <span className="text-[9.5px] font-mono text-ink-muted truncate max-w-[74px] opacity-75">
+                      {slot.name}
+                    </span>
+                  )}
+                </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
                   {slot.valuePreview && (
-                    <span className="text-[10px] font-mono text-ink-muted max-w-[68px] truncate">
+                    <span className="text-[10px] font-mono text-ink-muted max-w-[72px] truncate">
                       {slot.valuePreview}
                     </span>
                   )}
@@ -227,7 +257,7 @@ export function ModuleNodeBody({
                 {slot.allowOutput && showPorts && (
                   <button
                     type="button"
-                    title={`从 ${slot.name} 拉出连线`}
+                    title={`从 ${slot.displayLabel || slot.name} 拉出连线`}
                     onPointerDown={(e) => onStartSlotConnect(e, node, slot)}
                     className="group absolute -right-[34px] top-1/2 -translate-y-1/2 z-[70] w-[36px] h-[34px] flex items-center justify-end pr-[4px] cursor-crosshair bg-transparent"
                   >

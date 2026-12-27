@@ -1,9 +1,14 @@
 import type { ThemeAppearance } from '@/bridge/contractTypes';
+import { invokeHost } from '@/bridge/ipcBridge';
 import { useGraphCanvasStore } from '@/stores/useGraphCanvasStore';
 import { type DpiScales, useWorkspaceUiStore } from '@/stores/useWorkspaceUiStore';
 import {
+  BookOpen,
+  Download,
+  FileText,
   Focus,
   GitBranch,
+  LayoutGrid,
   Magnet,
   Map as MapIcon,
   Maximize2,
@@ -41,6 +46,9 @@ export function QuickParamPanel({ onFitScreen, onResetZoom }: QuickParamPanelPro
   const toggleSnapAlign = useWorkspaceUiStore((s) => s.toggleSnapAlign);
   const focusMode = useWorkspaceUiStore((s) => s.focusMode);
   const toggleFocusMode = useWorkspaceUiStore((s) => s.toggleFocusMode);
+  const readOnlyMode = useWorkspaceUiStore((s) => s.readOnlyMode);
+  const toggleReadOnlyMode = useWorkspaceUiStore((s) => s.toggleReadOnlyMode);
+  const pushToast = useWorkspaceUiStore((s) => s.pushToast);
   const dpi = useWorkspaceUiStore((s) => s.dpi);
   const setDpiScale = useWorkspaceUiStore((s) => s.setDpiScale);
   const applyDpiPreset = useWorkspaceUiStore((s) => s.applyDpiPreset);
@@ -48,6 +56,73 @@ export function QuickParamPanel({ onFitScreen, onResetZoom }: QuickParamPanelPro
 
   const showEdges = useGraphCanvasStore((s) => s.showEdges);
   const toggleShowEdges = useGraphCanvasStore((s) => s.toggleShowEdges);
+  const graph = useGraphCanvasStore((s) => s.graph);
+  const manifest = useGraphCanvasStore((s) => s.manifest);
+  const autoLayoutCanvas = useGraphCanvasStore((s) => s.autoLayoutCanvas);
+
+  const handleExportDocMarkdown = async () => {
+    try {
+      const res = await invokeHost<{ markdown: string }>('canvas.exportDocMarkdown', {});
+      if (res?.markdown && navigator.clipboard) {
+        await navigator.clipboard.writeText(res.markdown);
+        pushToast('已复制带 Mermaid 拓扑的 Markdown 文档到剪贴板', 'success');
+      }
+    } catch {
+      pushToast('导出 Markdown 文档失败', 'error');
+    }
+  };
+
+  const handleExportCanvasSvg = () => {
+    const nodes = graph?.nodes ?? [];
+    const edges = graph?.edges ?? [];
+    if (nodes.length === 0) {
+      pushToast('当前画布为空，无法导出 SVG', 'info');
+      return;
+    }
+    const minX = Math.min(...nodes.map((n) => n.x)) - 40;
+    const minY = Math.min(...nodes.map((n) => n.y)) - 40;
+    const maxX = Math.max(...nodes.map((n) => n.x + n.width)) + 40;
+    const maxY = Math.max(...nodes.map((n) => n.y + n.height)) + 40;
+    const w = Math.max(400, maxX - minX);
+    const h = Math.max(300, maxY - minY);
+    const nodeMap = new Map(nodes.map((n) => [n.nodeId, n]));
+    const esc = (s: string) =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    const edgeSvg = edges
+      .map((e) => {
+        const s = nodeMap.get(e.sourceNodeId);
+        const t = nodeMap.get(e.targetNodeId);
+        if (!s || !t) return '';
+        const x1 = s.x + s.width;
+        const y1 = s.y + s.height / 2;
+        const x2 = t.x;
+        const y2 = t.y + t.height / 2;
+        const dash = e.semanticKind === 'reference' ? ' stroke-dasharray="6 5"' : '';
+        return `<path d="M ${x1} ${y1} C ${x1 + 60} ${y1}, ${x2 - 60} ${y2}, ${x2} ${y2}" fill="none" stroke="#64748b" stroke-width="2"${dash} />`;
+      })
+      .join('\n');
+
+    const nodeSvg = nodes
+      .map((n) => {
+        const isGroup = n.primitiveKind === 'groupContainer';
+        const fill = isGroup ? 'rgba(56,189,248,0.08)' : '#1e293b';
+        const stroke = isGroup ? '#38bdf8' : '#475569';
+        const dash = isGroup ? ' stroke-dasharray="6 4"' : '';
+        return `<g><rect x="${n.x}" y="${n.y}" width="${n.width}" height="${n.height}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="1.5"${dash}/><text x="${n.x + 12}" y="${n.y + 22}" fill="#f8fafc" font-family="sans-serif" font-size="13" font-weight="600">${esc(n.title)}</text></g>`;
+      })
+      .join('\n');
+
+    const svgDoc = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${w} ${h}" width="${w}" height="${h}" style="background:#0f172a">\n${edgeSvg}\n${nodeSvg}\n</svg>`;
+    const blob = new Blob([svgDoc], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${manifest?.title || 'vibedream_canvas'}.svg`;
+    a.click();
+    URL.revokeObjectURL(url);
+    pushToast('已导出画布 SVG 快照', 'success');
+  };
 
   if (!open) return null;
 
@@ -189,6 +264,65 @@ export function QuickParamPanel({ onFitScreen, onResetZoom }: QuickParamPanelPro
                   专注模式
                 </span>
                 <span>{focusMode ? '开启' : '关闭'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={toggleReadOnlyMode}
+                className={`rounded-lg border px-3 py-1.5 flex items-center justify-between ${
+                  readOnlyMode
+                    ? 'bg-emerald-700 text-white border-emerald-600'
+                    : 'bg-surface-elevated border-line-subtle text-ink-primary'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <BookOpen className="w-3.5 h-3.5" />
+                  纯阅读模式
+                </span>
+                <span>{readOnlyMode ? '开启' : '关闭'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleExportDocMarkdown()}
+                className="rounded-lg bg-surface-elevated border border-line-subtle hover:border-brand px-3 py-1.5 inline-flex items-center justify-center gap-1.5"
+              >
+                <FileText className="w-3.5 h-3.5 text-sky-400" />
+                导出文档 MD
+              </button>
+              <button
+                type="button"
+                onClick={handleExportCanvasSvg}
+                className="rounded-lg bg-surface-elevated border border-line-subtle hover:border-brand px-3 py-1.5 inline-flex items-center justify-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5 text-emerald-400" />
+                导出画布 SVG
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void autoLayoutCanvas('LR', true).then(() => {
+                    onFitScreen();
+                    pushToast('已完成横向自动重排布局', 'success');
+                    setOpen(false);
+                  });
+                }}
+                className="rounded-lg bg-surface-elevated border border-line-subtle hover:border-brand px-3 py-1.5 inline-flex items-center justify-center gap-1.5"
+              >
+                <LayoutGrid className="w-3.5 h-3.5 text-sky-400" />
+                横向重排 (LR)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void autoLayoutCanvas('TB', true).then(() => {
+                    onFitScreen();
+                    pushToast('已完成纵向自动重排布局', 'success');
+                    setOpen(false);
+                  });
+                }}
+                className="rounded-lg bg-surface-elevated border border-line-subtle hover:border-brand px-3 py-1.5 inline-flex items-center justify-center gap-1.5"
+              >
+                <LayoutGrid className="w-3.5 h-3.5 text-emerald-400" />
+                纵向重排 (TB)
               </button>
               <div className="flex gap-1.5">
                 <button

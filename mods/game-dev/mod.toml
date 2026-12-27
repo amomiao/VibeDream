@@ -1,0 +1,1044 @@
+[mod]
+id = "game-dev"
+name = "游戏开发工坊 v4.1（零提示词总纲 + 前端视觉前置 + 后端补厚 + 全闭环 QA）"
+version = "4.1.0"
+author = "VibeDream"
+description = "100% 领域通用的 2D/3D/Web/RTS/大战略/增量/动作游戏开发模组：新增「任务总纲与自主开工契约」支持 AI_Readme+画布零额外提示词启动，显式授权 3D建模/绘图/音频/内嵌字体工具链，Loop 0 前端审图前置，后端5大工程底座补厚，尾段接入 4大防假成长实玩场景、双策略同源模拟、诚实交付单与 6 重自动化执行门禁。"
+tags = ["game-dev", "2d", "3d", "unity", "godot", "web", "strategy", "action", "spiral", "qa-loop"]
+
+[[settings]]
+key = "engine_project_root"
+label = "目标引擎工程根目录 (Unity / Godot / Web)"
+type = "dir"
+default = ""
+env_var = "VIBEDREAM_UNITY_PROJECT"
+placeholder = "例如 H:\\UnityProject\\MyGame"
+description = "目标游戏工程根目录（供单测、实机抓拍与帧率门禁读取）"
+
+[[settings]]
+key = "capture_cli"
+label = "实机抓拍与诊断 CLI (vibe-unity / godot)"
+type = "file"
+default = "vibe-unity"
+env_var = "VIBEDREAM_VIBE_UNITY_CLI"
+placeholder = "vibe-unity 或自定义引擎 CLI 路径"
+description = "用于触发引擎内 ScreenSpaceCamera 整帧抓拍、sample-frames 采样与 Console 0 报错检测"
+
+[[settings]]
+key = "legacy_assets_root"
+label = "外部/原版素材目录 (可选)"
+type = "dir"
+default = ""
+env_var = "VIBEDREAM_LEGACY_ASSETS_DIR"
+placeholder = "可选：待拆包的 SWF / 图片 / 音频源目录"
+description = "经典复刻或外部素材拆包与 Contact Sheet 审图源目录"
+
+[[settings]]
+key = "browser_exe"
+label = "无头浏览器路径 (Web 原型抓拍用)"
+type = "file"
+default = ""
+env_var = "VIBEDREAM_HEADLESS_BROWSER"
+placeholder = "留空则自动探测本机 Chrome / Edge / Playwright"
+description = "用于单文件 Web 原型 1280x720 Golden Reference 自动抓拍"
+
+# ==========================================================
+# 一、前端视觉与导演定调预设（Loop 0 前置，未过审不写重后端）
+# ==========================================================
+
+[[nodes]]
+id = "game-dev.preset.mission_charter"
+display_name = "开工总纲 · 自主授权、工具赋能与诚实交付契约"
+description = "挂在主画布首位，使 AI 仅凭 AI_Readme + 本画布即可零额外提示词直接开工：锁死自主权边界、引擎/时长/目录、建模绘图音频工具授权、核心爽点成长弧与三分栏诚实交付单。"
+category = "一、前端视觉与导演定调"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#F59E0B"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "execution_autonomy"
+name = "执行自主权与开工模式"
+direction = "both"
+data_type = "String"
+default_value = "autonomous_start（收到即开干不等方案确认，遇 '?' 缺省项直接采用括号内推荐项并落盘写回；若需人机确认请改为 qa_gate_stop）"
+
+[[nodes.slots]]
+id = "engine_platform_budget"
+name = "目标引擎、平台、时限与交付目录"
+direction = "both"
+data_type = "String"
+default_value = "明确引擎与版本（如 Godot 4.7 / Unity 6 / HTML5）、Windows 可运行目标、开发时间盒（如 5 小时）与独立工程输出目录；时间紧优先收住规模做透完整闭环"
+
+[[nodes.slots]]
+id = "tool_and_asset_empowerment"
+name = "建模/绘图/音频与外部工具授权"
+direction = "both"
+data_type = "String"
+default_value = "显式授权调用本机一切可用工具：3D建模（Blender CLI / Python程序化GLB网格）、绘图（ImageGen Skill / 程序化纹理与图标）、音频（程序化WAV/OGG音效与BGM合成）及引擎无头CLI，禁止用静音纯色白模敷衍"
+
+[[nodes.slots]]
+id = "core_feel_and_scale_arc"
+name = "核心爽点、视觉对比与成长弧"
+direction = "both"
+data_type = "String"
+default_value = "1.先把最有意思的那一下做出来再围绕它做成长；2.设计「回头看开局能感到自己强了多少」的震撼对比瞬间；3.首次升级眼前必须有可见变化；4.重复劳动自动化后保留有意义的抉择与值得亲手达成的后期目标"
+
+[[nodes.slots]]
+id = "packaging_and_clean_boot"
+name = "独立自包含交付与干净冷启动"
+direction = "both"
+data_type = "String"
+default_value = "交付独立工程目录（全工程内相对路径 + 工程内嵌字体，严禁依赖系统字体或首次导入前访问缓存）；交付前移除编辑器调试插件与临时缓存，从干净目录冷启动验证导入、主场景运行与退出零资源泄漏"
+
+[[nodes.slots]]
+id = "honest_delivery_doc"
+name = "诚实交付说明 (交付说明.md)"
+direction = "both"
+data_type = "String"
+default_value = "必交《交付说明.md》：写清游戏名、玩法、操作与已知问题，并严格三分栏如实标注「① 新档正常速度实玩过的 / ② 同源规则仅跑过模拟的 / ③ 未验证的部分」"
+
+[[nodes]]
+id = "game-dev.preset.creative_anchor"
+display_name = "前端预设 · 创意锚点与核心对比瞬间"
+description = "激活 Agent 的导演与审美视角：锁死题材氛围、30 秒核心钩子与前后期视觉尺度震撼对比。"
+category = "一、前端视觉与导演定调"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#F59E0B"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "genre_and_hook"
+name = "题材定位与30秒核心钩子"
+direction = "both"
+data_type = "String"
+default_value = "明确核心品类与玩家打开前 30 秒立即体验到的爽点循环"
+
+[[nodes.slots]]
+id = "scale_contrast_moment"
+name = "前后期尺度与情绪对比瞬间"
+direction = "both"
+data_type = "String"
+default_value = "例：开局弱小孤立仰望巨型威胁 -> 后期奇观/大军/进化反噬全屏的强烈视觉反差"
+
+[[nodes.slots]]
+id = "player_agency"
+name = "玩家高频决策与正反馈"
+direction = "both"
+data_type = "String"
+default_value = "每 15-30 秒有一次清晰可预见利弊的选择（建造/站位/升级/外交/突袭）"
+
+[[nodes.slots]]
+id = "scope_cut_line"
+name = "首版裁剪红线"
+direction = "both"
+data_type = "String"
+default_value = "明确首期不做的社交/氪金/冗长新手遮罩，把精力全压在核心可玩循环与视觉表现"
+
+[[nodes]]
+id = "game-dev.preset.art_tokens"
+display_name = "前端预设 · 视觉定调与色板规范"
+description = "定义背景低饱和衬托前景的 5 组色板（#RRGGBB）、材质层次与字号可读底线。"
+category = "一、前端视觉与导演定调"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#EC4899"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "color_bg_primary"
+name = "场景背景/底色"
+direction = "both"
+data_type = "String"
+default_value = "#1B263B"
+widget = "color"
+
+[[nodes.slots]]
+id = "color_surface_hud"
+name = "HUD毛玻璃底色"
+direction = "both"
+data_type = "String"
+default_value = "#0F172A"
+widget = "color"
+
+[[nodes.slots]]
+id = "color_accent_gold"
+name = "主强调/高亮金边"
+direction = "both"
+data_type = "String"
+default_value = "#F59E0B"
+widget = "color"
+
+[[nodes.slots]]
+id = "color_friendly_cyan"
+name = "友方/科技交互青"
+direction = "both"
+data_type = "String"
+default_value = "#38BDF8"
+widget = "color"
+
+[[nodes.slots]]
+id = "color_danger_red"
+name = "敌方/危机警示红"
+direction = "both"
+data_type = "String"
+default_value = "#EF4444"
+widget = "color"
+
+[[nodes.slots]]
+id = "typography_and_contrast"
+name = "字号底线与背景克制原则"
+direction = "both"
+data_type = "String"
+default_value = "低饱和程序化/噪点底图衬托高饱和前景；正文 >=14px，世界浮字必带暗底板或描边"
+
+[[nodes]]
+id = "game-dev.preset.hud_contract"
+display_name = "前端预设 · 1080P HUD 壳子与安全区契约"
+description = "坚持现代暗色毛玻璃壳子 + 精准原版缩略图槽位，强制 ScreenSpaceCamera 消灭截屏盲区。"
+category = "一、前端视觉与导演定调"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#F472B6"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "hud_render_mode"
+name = "HUD合成渲染硬规"
+direction = "both"
+data_type = "String"
+default_value = "强制 ScreenSpaceCamera（挂专用 UI 相机或主相机合成），保证离屏抓拍必含世界 + 完整 1080P HUD"
+
+[[nodes.slots]]
+id = "hud_anchor_layout"
+name = "16:9四角与顶底锚点规划"
+direction = "both"
+data_type = "String"
+default_value = "左上核心资源/状态 | 正上标题/进度/暂停横幅 | 右上时间倍速 | 右下可折叠小地图 | 底部选中卡与精简功能栏"
+
+[[nodes.slots]]
+id = "hud_shell_vs_content"
+name = "现代壳子与内容槽位分离"
+direction = "both"
+data_type = "String"
+default_value = "容器用半透明暗底+细描边响应式布局；仅在正方形图标/头像/建造卡片槽嵌入原版或手绘缩略图"
+
+[[nodes.slots]]
+id = "hud_overlap_guard"
+name = "安全区互斥与防压盖"
+direction = "both"
+data_type = "String"
+default_value = "抽屉展开与小地图/底部栏做安全区约束或互斥折叠；窄屏/1280x720 均零截断零重叠"
+
+[[nodes]]
+id = "game-dev.preset.lookdev_3d"
+display_name = "前端预设 · 引擎内 LookDev 场景定调"
+description = "约束 Loop 0 早期 2D/3D 场景光照、程序化地形/星图材质与实体尺寸归一化，严禁纯色白模敷衍。"
+category = "一、前端视觉与导演定调"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#DB2777"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "lookdev_stage_goal"
+name = "Loop 0 视觉空壳交付目标"
+direction = "both"
+data_type = "String"
+default_value = "先于重后端完成「场景底图/光照 + 核心代表建筑/单位 + 完整 1080P HUD 壳子」实机整帧过审"
+
+[[nodes.slots]]
+id = "lighting_and_atmosphere"
+name = "光照、阴影与氛围层次"
+direction = "both"
+data_type = "String"
+default_value = "明确主光源方向/边缘光/环境雾或程序化噪点地表，确保前景角色与背景一眼分离"
+
+[[nodes.slots]]
+id = "scale_normalization"
+name = "实体尺寸与脚底轴心归一化"
+direction = "both"
+data_type = "String"
+default_value = "按世界逻辑占格与包围盒 bounds 自动归一化精灵/模型比例，统一脚底中心 Pivot，杜绝大小失调"
+
+[[nodes.slots]]
+id = "lookdev_gate_rule"
+name = "前置审图硬门禁"
+direction = "both"
+data_type = "String"
+default_value = "Loop 0 必须先输出 1-2 张 1080P 含 HUD 实机图并获人类/视觉审图 PASS，未过审禁止写重后端"
+
+[[nodes]]
+id = "game-dev.preset.media_toolchain"
+display_name = "前端预设 · 音画与资产工具链授权"
+description = "显式授权 Agent 调用素材拆包、Contact Sheet 选帧、程序化纹理/Shader 与音效合成。"
+category = "一、前端视觉与导演定调"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#FB923C"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "asset_extract_policy"
+name = "资产拆包与 Contact Sheet 硬规"
+direction = "both"
+data_type = "String"
+default_value = "批量提取外部/SWF素材前必须生成 6x6 Contact Sheet 审图选定正面视角帧并自动裁透明边，严禁盲取第0帧"
+
+[[nodes.slots]]
+id = "procedural_and_gen_tools"
+name = "建模、绘图与音频工具主动调用授权"
+direction = "both"
+data_type = "String"
+default_value = "显式授权调用本机/宿主可用的 3D 建模（Blender/程序化网格与GLB）、2D 绘图（ImageGen Skill/Pillow图集/程序化PBR贴图）、音频合成（程序化WAV/OGG与打击音效，做好响度上限与同音节流），禁止静音白模"
+
+[[nodes.slots]]
+id = "embedded_fonts_and_clean_export"
+name = "工程内嵌字体与干净目录交付"
+direction = "both"
+data_type = "String"
+default_value = "所有 UI/中文字体必须打包入工程相对路径并由主题显式加载（避免首次导入前访问缓存或系统缺字）；交付前清理调试插件与生成缓存，校验冷启动与自动退出无资源未释放警告"
+
+[[nodes.slots]]
+id = "batch_slice_strategy"
+name = "核心垂直子集 vs 剩余批处理清单"
+direction = "both"
+data_type = "String"
+default_value = "首期只烘焙核心可玩子集(40-100项)保证首编速度，剩余资产输出 manifest 清单供轻量模型分批处理"
+
+# ==========================================================
+# 二、后端架构与重度领域逻辑预设（补厚工程底座，防5小时崩盘）
+# ==========================================================
+
+[[nodes]]
+id = "game-dev.preset.data_dictionary"
+display_name = "后端底座 · 全局数据字典与存档契约"
+description = "全工程单一事实源（Single Source of Truth）：锁死资源 Key、阵营值域、ID 前缀、跨场景交接包与存档根结构。"
+category = "二、后端架构与重度逻辑"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#8B5CF6"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "resource_keys"
+name = "核心资源与数值域枚举"
+direction = "both"
+data_type = "String"
+default_value = "统一声明所有资源唯一英文 Key、显示名、整型/定点类型与非负/上限约束"
+
+[[nodes.slots]]
+id = "faction_state_ranges"
+name = "阵营/外交/状态值域"
+direction = "both"
+data_type = "String"
+default_value = "声明阵营枚举（Player/Ally/Neutral/Enemy）、好感或状态值域及三态切换阈值"
+
+[[nodes.slots]]
+id = "entity_id_rules"
+name = "实体与配置ID命名规范"
+direction = "both"
+data_type = "String"
+default_value = "统一前缀规范（如 bld_* / unit_* / tech_* / evt_* / map_*），配置表、UI与代码严格同Key"
+
+[[nodes.slots]]
+id = "cross_scene_payload"
+name = "跨场景/战区交接包契约"
+direction = "both"
+data_type = "String"
+default_value = "声明 LaunchPayload（入场编队/资源/模式）<-> ResultPayload（战损/战利品/状态Delta回写）"
+
+[[nodes.slots]]
+id = "save_game_root"
+name = "存档根结构 (SaveGameRoot)"
+direction = "both"
+data_type = "String"
+default_value = "仅落盘最小逻辑真源（schemaVersion, simTick, ledger, worldState, entities[], threats），绝不序列化表现层"
+
+[[nodes]]
+id = "game-dev.preset.arch_boundaries"
+display_name = "后端底座 · 程序集分层与单向依赖边界"
+description = "通过 .asmdef / 模块物理隔离锁死 Pure Core 零引擎依赖，保障 1-2 秒离线单测反馈环。"
+category = "二、后端架构与重度逻辑"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#6366F1"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "assembly_layers"
+name = "程序集/模块分层清单"
+direction = "both"
+data_type = "String"
+default_value = "Data(纯C#) -> Core(纯C#, noEngineReferences:true) -> Runtime -> Presentation / Input / UI -> Bootstrap -> Editor / Tests"
+
+[[nodes.slots]]
+id = "unidirectional_rule"
+name = "严格单向依赖与只读UI边界"
+direction = "both"
+data_type = "String"
+default_value = "表现层与UI只读 Pull Core 快照与事件；一切写操作必须经由 CommandQueue 派发，严禁 UI 直写领域状态"
+
+[[nodes.slots]]
+id = "offline_test_host"
+name = "离线纯逻辑测试宿主"
+direction = "both"
+data_type = "String"
+default_value = "在 Tools/OfflineTests/ 建立零引擎依赖测试工程，支持 1-2 秒跑完核心规则、寻路、存档与数值单测"
+
+[[nodes.slots]]
+id = "language_and_compat"
+name = "脚本语法与引擎兼容基线"
+direction = "both"
+data_type = "String"
+default_value = "严守目标引擎 C# 版本约束（如 Unity 默认 C# 9 大括号命名空间），禁对 UnityEngine.Object 用 ?? 假空短路"
+
+[[nodes]]
+id = "game-dev.preset.reuse_and_hub"
+display_name = "后端底座 · 本地复用库与工具链挂载"
+description = "显式声明本机可复用的底层库、零改动隔离约束与活体调试桥，杜绝重复造轮子或命名冲突。"
+category = "二、后端架构与重度逻辑"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#4F46E5"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "hub_repos"
+name = "共享母仓/子仓挂载策略"
+direction = "both"
+data_type = "String"
+default_value = "明确可拉取的共享底座（如 MomosHub CSharp_Core/Unity_Core/CoreOfVibe），原则上保持公共核心仓零改动"
+
+[[nodes.slots]]
+id = "reusable_packages"
+name = "同态项目可复用基座选配"
+direction = "both"
+data_type = "String"
+default_value = "按需复用 DOD 阵列、零GC A*寻路、零反射 BT、BuildSupervisor 管程，避免直接搬运产生重复符号"
+
+[[nodes.slots]]
+id = "independent_wrappers"
+name = "项目独立封装边界 (Runtime)"
+direction = "both"
+data_type = "String"
+default_value = "若公共仓时钟/输入仲裁与项目需求不完全一致，在本项目 Runtime 层独立封装（如 ClockDriver/InputAreaStack）"
+
+[[nodes.slots]]
+id = "live_bridge_tools"
+name = "活体引擎诊断与抓拍桥"
+direction = "both"
+data_type = "String"
+default_value = "绑定引擎活体 CLI（如 vibe-unity refresh/console/eval/sample-frames/capture），项目探针放独立 Capability 目录"
+
+[[nodes]]
+id = "game-dev.preset.core_simulation"
+display_name = "后端底座 · 实体句柄、空间索引与20Hz弹性时钟"
+description = "锁定高并发低 GC 核心运行时数据结构与 Minecraft 式 MSPT 弹性时钟，彻底防追帧死亡螺旋。"
+category = "二、后端架构与重度逻辑"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#2563EB"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "entity_handle_storage"
+name = "世代句柄与两阶段缓冲"
+direction = "both"
+data_type = "String"
+default_value = "值类型 Generation Handle(Index+Gen) + 压缩位图/紧凑数组 + 帧末两阶段销毁缓冲，杜绝悬空引用与同帧踩踏"
+
+[[nodes.slots]]
+id = "spatial_topology"
+name = "空间模型与O(1)查询索引"
+direction = "both"
+data_type = "String"
+default_value = "战略图/有限网格(扁平数组)+区块空间哈希(ChunkSpatialIndex)，统一服务框选粗筛、索敌与范围检测"
+
+[[nodes.slots]]
+id = "tts_mspt_clock"
+name = "20Hz MSPT 弹性双时钟"
+direction = "both"
+data_type = "String"
+default_value = "20Hz 固定确定性步长(dt=0.05s) + 滑动 MSPT 自适应 TPS + 单帧预算<=14ms + 追帧上限<=2；解除暂停清空累加器"
+
+[[nodes.slots]]
+id = "deterministic_rng"
+name = "确定性随机与指令队列"
+direction = "both"
+data_type = "String"
+default_value = "刷怪/事件/暴击走种子化随机；暂停态指令入队覆写并向表现层提供预览快照，恢复首帧原子派发"
+
+[[nodes]]
+id = "game-dev.preset.domain_world_factions"
+display_name = "领域模块 · 世界地图、剧本与多势力外交"
+description = "通用战略地图、领土/据点归属、多难度剧本分支与势力关系状态机。"
+category = "二、后端架构与重度逻辑"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#3B82F6"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "world_layers"
+name = "地图/领土空间层级"
+direction = "both"
+data_type = "String"
+default_value = "定义大地图/区块/据点层级与可扩张/野地/战区归属三态"
+
+[[nodes.slots]]
+id = "difficulty_scenarios"
+name = "剧本与难度分支初始化"
+direction = "both"
+data_type = "String"
+default_value = "声明不同模式/难度下的开局态势、初始资源与敌对强度差异"
+
+[[nodes.slots]]
+id = "diplomacy_model"
+name = "势力外交与阵营状态机"
+direction = "both"
+data_type = "String"
+default_value = "定义同盟/中立/敌对转换条件、交互行为与永久后果记忆"
+
+[[nodes.slots]]
+id = "victory_and_pacing"
+name = "胜负条件与单局时长目标"
+direction = "both"
+data_type = "String"
+default_value = "明确终局胜利/失败判定与目标游玩时长曲线（含阶段解锁节奏）"
+
+[[nodes]]
+id = "game-dev.preset.domain_tech_logistics"
+display_name = "领域模块 · 经济循环、科技树与建造扩张"
+description = "通用多资源账本、自然生态再生、建造/生产/容量上限与科技/成长解锁流水线。"
+category = "二、后端架构与重度逻辑"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#0284C7"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "economy_loop"
+name = "资源获取与消耗闭环"
+direction = "both"
+data_type = "String"
+default_value = "自然采集/再生 + 建筑周期生产(含存储上限) + 人口/维持费与风险收益权衡"
+
+[[nodes.slots]]
+id = "tech_and_progression"
+name = "科技树与成长解锁"
+direction = "both"
+data_type = "String"
+default_value = "全局经验升级或分势力独立科技研发；明确前置依赖与实体造价门槛"
+
+[[nodes.slots]]
+id = "building_rules"
+name = "建筑生命周期与特殊规则"
+direction = "both"
+data_type = "String"
+default_value = "占格校验、建造/升级/拆除、特殊功能解锁建筑及护盾/不灭/脱战回血等特色铁律"
+
+[[nodes.slots]]
+id = "economy_sim_test"
+name = "配置驱动与长周期离线验算"
+direction = "both"
+data_type = "String"
+default_value = "全表外部 JSON/SO 驱动（支持 RFC 6902 Mod Patch），离线跑加速模拟确保无前期死锁与后期通胀崩坏"
+
+[[nodes]]
+id = "game-dev.preset.domain_event_director"
+display_name = "领域模块 · 事件导演与外部威胁波次"
+description = "通用危机/突发事件导演、野怪/据点生成、周期劫掠预警与多选一战略后果。"
+category = "二、后端架构与重度逻辑"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#D97706"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "crisis_director"
+name = "突发事件与多选一抉择"
+direction = "both"
+data_type = "String"
+default_value = "按游戏时钟或威胁度周期触发危机/委托事件，提供 2-3 个带明确后果的选项"
+
+[[nodes.slots]]
+id = "threat_tiers"
+name = "多层敌对威胁与预警"
+direction = "both"
+data_type = "String"
+default_value = "野外巡逻簇 / 敌对据点 / 边界攻城劫掠波次；来袭前提供明确方向预警并错峰初始化武器冷却"
+
+[[nodes.slots]]
+id = "active_raids_and_modes"
+name = "主动突袭与多玩法模式"
+direction = "both"
+data_type = "String"
+default_value = "支持主城/沙盒、主动出击/战役关卡与无尽生存模式切换及奖励回流"
+
+[[nodes.slots]]
+id = "consequence_memory"
+name = "事件后果持久化"
+direction = "both"
+data_type = "String"
+default_value = "所有事件抉择、据点清剿与波次进度写入核心状态与存档"
+
+[[nodes]]
+id = "game-dev.preset.domain_tts_combat_3d"
+display_name = "领域模块 · 单位AI、寻路、战斗与特色联动"
+description = "通用零 GC 寻路、行为树/状态机、索敌伤害结算、抛物线投射物与特色兵种/技能联动。"
+category = "二、后端架构与重度逻辑"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#EF4444"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "tts_clock_command"
+name = "战斗指令与暂停预览"
+direction = "both"
+data_type = "String"
+default_value = "支持移动/攻移/集火/采集/技能/空降指令；暂停态可反复覆写并实时绘制指令预览线"
+
+[[nodes.slots]]
+id = "pathing_and_bt"
+name = "分阵营寻路与错峰行为树"
+direction = "both"
+data_type = "String"
+default_value = "零 GC A*（支持城门/地形通行掩码）+ 零反射 BT；大军团(>128/>400)自动 2/4 帧错峰决策"
+
+[[nodes.slots]]
+id = "combat_and_synergy"
+name = "伤害结算与特色机制联动"
+direction = "both"
+data_type = "String"
+default_value = "近战/远程弹道/塔防/友军协同AI，及步兵上马、轨道支援、合体进化等特色数据驱动联动"
+
+[[nodes.slots]]
+id = "combat_to_strategy_sync"
+name = "战果回写与奖励结算"
+direction = "both"
+data_type = "String"
+default_value = "击杀掉落、战损人口释放、解放度与好感变化精确回写主存档"
+
+# ==========================================================
+# 三、防偷懒交互与性能红线预设
+# ==========================================================
+
+[[nodes]]
+id = "game-dev.preset.camera_rig"
+display_name = "防偷懒预设 · 相机镜头感与小地图联动"
+description = "约束平滑阻尼、焦点缩放、视角切换、遮挡透视与双向小地图视窗。"
+category = "三、防偷懒交互与性能红线"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#06B6D4"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "camera_modes"
+name = "镜头模式与边界钳制"
+direction = "both"
+data_type = "String"
+default_value = "明确 2D等距 / 3D轨道 / 战区俯视 / 跟随镜头及其世界边界钳制与平滑切换"
+
+[[nodes.slots]]
+id = "camera_damping"
+name = "阻尼惯性与鼠标焦点缩放"
+direction = "both"
+data_type = "String"
+default_value = "SmoothDamp 惯性平滑 + 滚轮围绕鼠标焦点缩放，严禁生硬跳变"
+
+[[nodes.slots]]
+id = "minimap_and_occlusion"
+name = "小地图白色视窗与遮挡透视"
+direction = "both"
+data_type = "String"
+default_value = "小地图白色视窗双向拖拽/点击/右键发令；高大建筑后方单位提供半透明轮廓透视"
+
+[[nodes]]
+id = "game-dev.preset.character_ik"
+display_name = "防偷懒预设 · 移动贴合、IK、编队与打击感"
+description = "堵死写死台阶高度/Y=0、模型穿插叠罗汉与纸片无反馈战斗等常见 AI 偷懒捷径。"
+category = "三、防偷懒交互与性能红线"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#14B8A6"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "terrain_conform"
+name = "地形贴合 / 射线检测 / IK"
+direction = "both"
+data_type = "String"
+default_value = "3D强制双射线台阶/NavMesh贴地与FootIK(禁写死stepHeight或Y=0)；2D等距按(x+y)精确深度排序"
+
+[[nodes.slots]]
+id = "formation_and_avoidance"
+name = "编队散开与局部避障"
+direction = "both"
+data_type = "String"
+default_value = "多单位移动自动计算阵列散开偏移 + Boids 分离力，禁止叠成一个像素团"
+
+[[nodes.slots]]
+id = "combat_feedback"
+name = "弹道、受击与动画触发序号"
+direction = "both"
+data_type = "String"
+default_value = "对象池化弹道/受击火花/飘字 + 单调递增 AttackTriggerSeq 防多逻辑帧漏播动画"
+
+[[nodes]]
+id = "game-dev.preset.input_feel"
+display_name = "防偷懒预设 · 键鼠微操、输入缓冲与防穿透栈"
+description = "统一管理现代 RTS/动作键鼠状态机、120ms 输入缓冲、分层输入仲裁栈与 ESC 取消链。"
+category = "三、防偷懒交互与性能红线"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#0EA5E9"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "input_arbitration_stack"
+name = "分层输入仲裁栈"
+direction = "both"
+data_type = "String"
+default_value = "Modal > HUD > Minimap > BuildPreview > World 严格栈式仲裁，彻底消灭点UI穿透地图与ESC冲突"
+
+[[nodes.slots]]
+id = "rts_or_action_controls"
+name = "核心操控与输入缓冲"
+direction = "both"
+data_type = "String"
+default_value = "RTS：左键框选+右键语境指令+右键/中键拖屏+Ctrl+1~9编队+Space暂停；动作：120ms输入缓冲+土狼时间"
+
+[[nodes.slots]]
+id = "preview_and_safety"
+name = "建造贴地预览与高危二次确认"
+direction = "both"
+data_type = "String"
+default_value = "建造态显示红绿合法占格预览、右键取消；拆除核心建筑/覆盖存档/宣战提供二次确认"
+
+[[nodes]]
+id = "game-dev.preset.engine_guardrails"
+display_name = "防偷懒预设 · 6条实机性能红线与存档交付"
+description = "固化从 Momocraft/SE 实机 Profiler 踩坑沉淀的 6 条硬红线，防止卡顿、GC 尖峰与静态残留。"
+category = "三、防偷懒交互与性能红线"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#10B981"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "perf_redlines_clock_gc"
+name = "时钟与热路径0-GC红线"
+direction = "both"
+data_type = "String"
+default_value = "1.MaxCatchUp<=2 & 单帧Logic<=14ms；2.禁热路径CreatePrimitive/字符串哈希；3.禁无节流O(N^2)扫描(加0.25s退避)"
+
+[[nodes.slots]]
+id = "perf_redlines_ugui_pool"
+name = "UGUI与对象池红线"
+direction = "both"
+data_type = "String"
+default_value = "禁周期Destroy+Instantiate UI！高频栏独立子Canvas+原位复用池+结构签名守卫；VFX/飘字池化并设活跃上限"
+
+[[nodes.slots]]
+id = "observability_and_reset"
+name = "ProfilerMarker与静态复位红线"
+direction = "both"
+data_type = "String"
+default_value = "全Domain植入ProfilerMarker + 单bool性能隔离开关；兼容Reload Scene Only(SubsystemRegistration显式清空static)"
+
+[[nodes.slots]]
+id = "save_mod_deliverables"
+name = "多槽位存档、Mod与诚实交付"
+direction = "both"
+data_type = "String"
+default_value = "支持JSON多槽位存读档零丢失与Mod Patch；交付《需求设计文档.md》与区分亲验/模拟/未验的《验收说明.md》"
+
+# ==========================================================
+# 四、人机并行 QA 协同与玩家验收场景
+# ==========================================================
+
+[[nodes]]
+id = "game-dev.qa.missing_params"
+display_name = "QA 1 · 缺省配置项扫描与并行问答"
+description = "手动配置与 Agent QA 并行：已手填项严格遵守，仅对留空或 '?' 开头字段发起 1 轮选择题确认。"
+category = "四、人机QA与实机验收"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#F43F5E"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "qa_trigger_rule"
+name = "触发条件"
+direction = "both"
+data_type = "String"
+default_value = "开工前扫描所有预设节点：仅对留空或以 '?' 开头的字段发问，绝不反复确认已填设定"
+
+[[nodes.slots]]
+id = "qa_batch_limit"
+name = "单轮提问上限与格式"
+direction = "both"
+data_type = "String"
+default_value = "合并为 1 轮最多 5 个选择题（每题附推荐默认项），用户可直接回复「全用默认」跳过"
+
+[[nodes.slots]]
+id = "qa_writeback"
+name = "确认后写回画布"
+direction = "both"
+data_type = "String"
+default_value = "用户拍板后由 Agent 将最终决策写回对应节点 .ir 与需求文档，固化为后续基线"
+
+[[nodes]]
+id = "game-dev.qa.dynamic_module_expansion"
+display_name = "QA 2 · 开发中途动态扩模闸门"
+description = "遇到复杂新子系统时主动提议增补模块节点，防止架构在开发半途失控漂移。"
+category = "四、人机QA与实机验收"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#D946EF"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "expansion_trigger"
+name = "中途扩模触发时机"
+direction = "both"
+data_type = "String"
+default_value = "每次跨越开发阶段发现缺关键架构约束（如多场景切换/联机/新AI子系统）时触发"
+
+[[nodes.slots]]
+id = "expansion_proposal"
+name = "提议格式"
+direction = "both"
+data_type = "String"
+default_value = "列出建议新增模块名、3-5个防偷懒字段与理由，经确认后通过 CLI 写入画布"
+
+[[nodes.slots]]
+id = "timeout_fallback"
+name = "无人值守回退策略"
+direction = "both"
+data_type = "String"
+default_value = "无人值守(/goal)模式下按推荐方案暂行落盘，并在里程碑审阅与验收说明中置顶标出"
+
+[[nodes]]
+id = "game-dev.qa.milestone_review"
+display_name = "QA 3 · 里程碑实机审阅与纠偏"
+description = "在关键里程碑暂停呈递含 HUD 的 1080P 实机整帧图、帧率指标与试玩简报供人类拍板。"
+category = "四、人机QA与实机验收"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#0284C7"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "checkpoints"
+name = "里程碑介入点"
+direction = "both"
+data_type = "String"
+default_value = "Loop 0(前端LookDev+HUD定调) | M1(核心骨架可玩) | M2(垂直切片全闭环) | Final(4大场景与存档回归)"
+
+[[nodes.slots]]
+id = "review_artifacts"
+name = "每次审阅必交材料"
+direction = "both"
+data_type = "String"
+default_value = "2-3张含完整HUD的1080P实机图 + 帧率/MSPT/0报错数据 + 1句最大风险 + 1个待拍板项"
+
+[[nodes.slots]]
+id = "steering_budget"
+name = "纠偏响应策略"
+direction = "both"
+data_type = "String"
+default_value = "吸收人类1-2句直观视觉/手感反馈立即定点微调，3轮止损不推倒重来"
+
+[[nodes]]
+id = "game-dev.preset.playtest_scenarios"
+display_name = "验收预设 · 4大玩家实机验收场景"
+description = "拒绝只看单测绿灯：从真实玩家视角强制走通 4 个关键体验节点并诚实出具回执。"
+category = "四、人机QA与实机验收"
+extends = "ModuleContainer"
+flow_mode = "None"
+accent_color = "#22C55E"
+allow_tail_attachment = false
+
+[[nodes.slots]]
+id = "scene_1_first_open"
+name = "场景1 · 第一次打开与录屏可读性"
+direction = "both"
+data_type = "String"
+default_value = "无教程遮罩卡死，让玩家自己发现下一步；重要规则首次用到时再说明；天赋/升级取名可有趣但选择前必须看懂究竟改变什么；减少常驻小字，主要数字与操作按钮在缩小后的录屏里仍清晰"
+
+[[nodes.slots]]
+id = "scene_2_first_upgrade"
+name = "场景2 · 同存档同目标升级前后对照（防假成长）"
+direction = "both"
+data_type = "String"
+default_value = "用同一份存档、同一个目标，实测对比买完升级前后的实际耗时与表现；严禁目标强度随玩家输出同步上涨抵消刚买的提升；必须检查无效/满级升级是否会照样扣钱"
+
+[[nodes.slots]]
+id = "scene_3_continuous_ops"
+name = "场景3 · 连续操作与后期防感官轰炸"
+direction = "both"
+data_type = "String"
+default_value = "亲手试点按、长按（如连买/蓄力/连续采集）与快捷键，验证目标确实受影响且不穿透；检查标题页与最热闹的后期场景，确保目标与危险仍看得清，闪白、震屏和重复音效不会让人想关掉游戏"
+
+[[nodes.slots]]
+id = "scene_4_stuck_and_reload"
+name = "场景4 · 首次卡住、重铸知情确认与退出读档"
+direction = "both"
+data_type = "String"
+default_value = "像新玩家一样走弯路（禁测试脚本一卡就自动直奔角落最优解）；若突破靠重铸/转生/高危操作，须让玩家自己能发现，确认前看清「失去什么/保留什么/得到什么」且可取消；新档正常速度实玩一段并验证退出读档100%还原"
+
+[[nodes.slots]]
+id = "sim_dual_strategy_and_receipt"
+name = "同源规则双策略模拟与诚实交付单"
+direction = "both"
+data_type = "String"
+default_value = "后期模拟须与实机共用同一套规则与数值，对比「认真规划」与「随手乱点」的明显差距，再回实机检查最易卡住的地方；最终出具《交付说明.md》分别列明实玩过/仅模拟/未验证的部分"
+
+# ==========================================================
+# 五、自动化执行与门禁节点（6 大闭环脚本）
+# ==========================================================
+
+[[nodes]]
+id = "game-dev.web_reference_capture"
+display_name = "执行 · Web 原型无头基准图抓拍"
+description = "使用无头浏览器打开单文件 HTML 原型并导出 16:9 Golden Reference 基准截图，供引擎迁移视觉对齐。"
+category = "五、自动化执行与门禁"
+extends = "ExecutionContainer"
+flow_mode = "PipelineDag"
+accent_color = "#38BDF8"
+allow_tail_attachment = true
+script_kind = "Python"
+script_file = "scripts/run_web_reference_capture.py"
+default_profile_id = "web_ref_1280"
+timeout_ms = 90000
+
+[[nodes.slots]]
+id = "html_file"
+name = "目标 HTML 原型文件"
+direction = "input"
+data_type = "File"
+accept_types = ["file", "text"]
+
+[[nodes]]
+id = "game-dev.asset_contact_sheet"
+display_name = "执行 · 资产拆包与 Contact Sheet 审图"
+description = "拆解外部/SWF 素材、裁剪透明边并生成 6x6 Contact Sheet（支持交互式 Pivot 锚点审图小尾巴）。"
+category = "五、自动化执行与门禁"
+extends = "ExecutionContainer"
+flow_mode = "PipelineDag"
+accent_color = "#F59E0B"
+allow_tail_attachment = true
+script_kind = "Python"
+script_file = "scripts/run_asset_contact_sheet.py"
+default_profile_id = "swf_contact_sheet_default"
+timeout_ms = 180000
+
+[[nodes.slots]]
+id = "asset_list"
+name = "目标素材清单(可选)"
+direction = "input"
+data_type = "String"
+accept_types = ["text", "file", "any"]
+
+[[nodes]]
+id = "game-dev.core_test_gate"
+display_name = "执行 · Core 离线单测与数值模拟门禁"
+description = "运行纯逻辑层离线单测、长周期经济模拟与纯度检查，自动回写黑板 core_tests_passed。"
+category = "五、自动化执行与门禁"
+extends = "ExecutionContainer"
+flow_mode = "PipelineDag"
+accent_color = "#6366F1"
+allow_tail_attachment = true
+script_kind = "Python"
+script_file = "scripts/run_core_test_gate.py"
+default_profile_id = "dotnet_core_gate"
+timeout_ms = 180000
+
+[[nodes.slots]]
+id = "project_path"
+name = "工程或测试路径(可选)"
+direction = "input"
+data_type = "String"
+accept_types = ["text", "file"]
+
+[[nodes]]
+id = "game-dev.unity_playmode_capture"
+display_name = "执行 · 引擎实机整帧抓拍 (世界+HUD)"
+description = "调用引擎抓拍 CLI 导出 ScreenSpaceCamera 合成后的世界 + 1080P 完整 HUD 实机截图。"
+category = "五、自动化执行与门禁"
+extends = "ExecutionContainer"
+flow_mode = "PipelineDag"
+accent_color = "#10B981"
+allow_tail_attachment = true
+script_kind = "Python"
+script_file = "scripts/run_unity_playmode_capture.py"
+default_profile_id = "unity_capture_1080p"
+timeout_ms = 120000
+
+[[nodes.slots]]
+id = "playtest_script"
+name = "抓拍镜头与场景说明"
+direction = "input"
+data_type = "String"
+accept_types = ["text", "any"]
+
+[[nodes]]
+id = "game-dev.visual_diff_gate"
+display_name = "执行 · 双图卷帘视觉 Diff 验收门禁"
+description = "对比基准图与当前实机截图，生成交互式 compare-slider 卷帘与热力图，并自动回写黑板。"
+category = "五、自动化执行与门禁"
+extends = "ExecutionContainer"
+flow_mode = "PipelineDag"
+accent_color = "#EC4899"
+allow_tail_attachment = true
+script_kind = "Python"
+script_file = "scripts/run_visual_diff_gate.py"
+default_profile_id = "visual_diff_default"
+timeout_ms = 60000
+
+[[nodes.slots]]
+id = "golden_ref"
+name = "基准定调图"
+direction = "input"
+data_type = "Image"
+accept_types = ["image"]
+
+[[nodes.slots]]
+id = "actual_capture"
+name = "当前实机截图"
+direction = "input"
+data_type = "Image"
+accept_types = ["image"]
+
+[[nodes.slots]]
+id = "guardrails"
+name = "验收红线与QA记录"
+direction = "input"
+data_type = "String"
+accept_types = ["text"]
+
+[[nodes]]
+id = "game-dev.perf_sample_gate"
+display_name = "执行 · 实机帧率 / MSPT / 0报错门禁"
+description = "调用引擎 CLI 执行真实跨帧采样(sample-frames)与 Console 错误扫描，自动回写黑板 perf_passed 驱动放行。"
+category = "五、自动化执行与门禁"
+extends = "ExecutionContainer"
+flow_mode = "PipelineDag"
+accent_color = "#059669"
+allow_tail_attachment = true
+script_kind = "Python"
+script_file = "scripts/run_perf_sample_gate.py"
+default_profile_id = "perf_sample_default"
+timeout_ms = 120000
+
+[[nodes.slots]]
+id = "perf_budget_note"
+name = "性能目标说明(可选)"
+direction = "input"
+data_type = "String"
+accept_types = ["text", "any"]

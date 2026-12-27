@@ -3,11 +3,20 @@ export type NodePrimitiveKind =
   | 'fileContainer'
   | 'executionContainer'
   | 'moduleContainer'
-  | 'behaviorContainer';
+  | 'behaviorContainer'
+  | 'humanGateContainer'
+  | 'groupContainer'
+  | 'checklistContainer'
+  | 'canvasPortalContainer';
 
-export type FileMediaSubKind = 'generic' | 'text' | 'image' | 'video' | 'audio' | 'code';
+export type FileMediaSubKind = 'generic' | 'text' | 'image' | 'video' | 'audio' | 'code' | 'folder';
 export type PortDirection = 'none' | 'inputOnly' | 'outputOnly' | 'inputOutput';
-export type EdgeSemanticKind = 'normal' | 'typeAssociation' | 'stateTransition';
+export type EdgeSemanticKind =
+  | 'normal'
+  | 'typeAssociation'
+  | 'stateTransition'
+  | 'reference'
+  | 'bidirectional';
 export type EdgeBranchKind = 'default' | 'trueBranch' | 'falseBranch';
 export type ModuleViewMode = 'asClassShowMembers' | 'asModuleShowClasses';
 export type BTControlKind =
@@ -38,6 +47,9 @@ export interface NodeSlotIR {
   valuePreview?: string;
   configIrPath?: string;
   widget?: string;
+  displayLabel?: string;
+  description?: string;
+  tags?: Record<string, string>;
   allowInput: boolean;
   allowOutput: boolean;
   acceptTypes: string[];
@@ -123,6 +135,27 @@ export interface BehaviorSpecIR {
   aiCompletedGuardCode?: string;
 }
 
+export interface HumanGateSpecIR {
+  gateMode: 'pause_for_human' | 'auto_pass' | 'checklist_only' | string;
+  approvalStatus: 'pending' | 'approved' | 'rejected' | string;
+  humanFeedback: string;
+  writeBlackboardKey: string;
+  promptSummary: string;
+}
+
+export interface GroupSpecIR {
+  fillColor: string;
+  stageTag: string;
+  collapsed: boolean;
+}
+
+export interface ChecklistItemIR {
+  id: string;
+  text: string;
+  status: 'todo' | 'verified_live' | 'simulated_only' | 'unverified' | 'failed' | string;
+  note: string;
+}
+
 export interface CanvasNodeIR {
   nodeId: string;
   modId: string;
@@ -144,6 +177,10 @@ export interface CanvasNodeIR {
   filePath?: string;
   sourceFileHash?: string;
   isFileDirty: boolean;
+  folderFileCount?: number;
+  folderEntriesPreview?: string[];
+  contentSliceAnchor?: string;
+  sourceRef?: string;
   isExpanded: boolean;
   moduleViewMode: ModuleViewMode;
   configIrFilePath?: string;
@@ -153,6 +190,10 @@ export interface CanvasNodeIR {
   tailHistory?: TailAttachmentIR[];
   activeTailIndex?: number;
   behavior?: BehaviorSpecIR;
+  humanGate?: HumanGateSpecIR;
+  group?: GroupSpecIR;
+  checklist?: ChecklistItemIR[];
+  targetCanvasId?: string;
   executionState: BTExecutionState;
   createdAtMs: number;
   updatedAtMs: number;
@@ -192,6 +233,8 @@ export interface ModSlotPrototype {
   acceptTypes: string[];
   edgeSemantic: EdgeSemanticKind;
   defaultValue?: string;
+  widget?: string;
+  tags?: Record<string, string>;
 }
 
 export interface NodePrototypeManifest {
@@ -306,6 +349,9 @@ export interface TemplatePackManifest {
   name: string;
   description: string;
   category: string;
+  ownerModId?: string;
+  ownerModName?: string;
+  tags?: string[];
   requiredMods: string[];
   seedNodes: Array<{
     refKey: string;
@@ -340,6 +386,7 @@ export interface VibeProjectManifest {
   description: string;
   templateId: string;
   enabledMods: string[];
+  allowedReadOnlyRoots?: string[];
   activeCanvasId?: string;
   canvases?: CanvasPageEntry[];
   createdAtMs: number;

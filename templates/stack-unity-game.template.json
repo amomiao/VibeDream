@@ -1,0 +1,103 @@
+{
+  "templateId": "stack-unity-game",
+  "name": "技术栈 · Unity 6 游戏工程架构",
+  "description": "提炼自全局技能库 Unity（10 篇）/ Coding：Unity 6000.3+ URP 基线、GhostVFS、AssetsPipe、ConfigIRToUGUI、UIToolkit 运行时编辑器、XLua 探针桥与 Span 内存安全。",
+  "category": "技术栈模板",
+  "ownerModId": "core",
+  "ownerModName": "内置基础与技术栈",
+  "tags": ["技术栈"],
+  "requiredMods": ["core"],
+  "seedNodes": [
+    {
+      "refKey": "grp_assets",
+      "prototypeId": "core.group",
+      "title": "阶段 1 · 资产管线与工程基线",
+      "x": 40,
+      "y": 40,
+      "width": 390,
+      "height": 420,
+      "group": { "fillColor": "#0ea5e9", "stageTag": "资产管线", "collapsed": false }
+    },
+    {
+      "refKey": "u_base",
+      "prototypeId": "core.text",
+      "title": "Unity 6000.3+ 与 MomosHub 基线",
+      "x": 65,
+      "y": 110,
+      "width": 340,
+      "height": 145,
+      "textContent": "### 工程规范\n- `ForceText` 资产序列化 + URP 管线 + 明确 ProjectSettings 基线\n- **MomosHub 分仓同构**：`CSharp_Core` / `Unity_Core` 独立子仓管理，严守零污染门禁\n- 离屏采样使用 `VibeRenderCapture` 做视觉回归闭环"
+    },
+    {
+      "refKey": "u_vfs",
+      "prototypeId": "core.text",
+      "title": "GhostVFS 与 AssetsPipe",
+      "x": 65,
+      "y": 275,
+      "width": 340,
+      "height": 160,
+      "textContent": "### 大资产与 Mod 挂载\n- **GhostVFS**：OS 硬链接零双倍磁盘占用 + 0 字节 `.ghost` 占位互斥 + `.meta.saved` GUID 保活\n- **AssetsPipe**：统一寻址漏斗契约，支持 `override` / `additional` Mod 挂载与 `Common~` 环境宏隔离"
+    },
+    {
+      "refKey": "grp_rt",
+      "prototypeId": "core.group",
+      "title": "阶段 2 · 运行时 UI、渲染与探针桥",
+      "x": 460,
+      "y": 40,
+      "width": 390,
+      "height": 420,
+      "group": { "fillColor": "#8b5cf6", "stageTag": "运行时", "collapsed": false }
+    },
+    {
+      "refKey": "u_ui",
+      "prototypeId": "core.text",
+      "title": "ConfigIRToUGUI 与 UIToolkit",
+      "x": 485,
+      "y": 110,
+      "width": 340,
+      "height": 150,
+      "textContent": "### UI 与工具链\n- **ConfigIRToUGUI**：HTML/ConfigIR 声明式生成可编辑 UGUI + SDF 圆角阴影，严防递归 Graphic 重建死循环\n- **UIToolkit Runtime Mini-Editor**：零 `UnityEditor` 依赖三层解耦场景树，5Hz 无 GC 检视器与防爆栈保护"
+    },
+    {
+      "refKey": "u_render",
+      "prototypeId": "core.text",
+      "title": "URP 深度雾水面 & XLua 探针桥",
+      "x": 485,
+      "y": 280,
+      "width": 340,
+      "height": 155,
+      "textContent": "### 渲染与热诊断\n- **URP 深度雾/平面水**：保护天空盒天顶不切边、半透明水面 DepthOnly 共存、零视差平面反射\n- **XLua / Vibe 桥**：免重编双层正交探针、`ShaderUtil` 编译健康检查\n- **Span/Burst 安全**：`stackalloc` 必 `.Clear()`、16KB 栈溢出安全阀、防 Span 逃逸"
+    },
+    {
+      "refKey": "grp_check",
+      "prototypeId": "core.group",
+      "title": "阶段 3 · 编译与实机核验",
+      "x": 880,
+      "y": 40,
+      "width": 360,
+      "height": 420,
+      "group": { "fillColor": "#10b981", "stageTag": "交付门禁", "collapsed": false }
+    },
+    {
+      "refKey": "u_check",
+      "prototypeId": "core.checklist",
+      "title": "Unity 工程交付清单",
+      "x": 905,
+      "y": 110,
+      "width": 310,
+      "height": 290,
+      "checklist": [
+        { "id": "un_1", "text": "C# 编译零错误且无残留 Editor 依赖引用", "status": "todo", "note": "" },
+        { "id": "un_2", "text": "GhostVFS GUID 保活与 AssetsPipe 寻址核验", "status": "todo", "note": "" },
+        { "id": "un_3", "text": "ShaderUtil 检出零粉色报错 Shader", "status": "todo", "note": "" },
+        { "id": "un_4", "text": "stackalloc / Span 安全与 5Hz GC 采样达标", "status": "todo", "note": "" },
+        { "id": "un_5", "text": "VibeRenderCapture 关键视角离屏截图核验", "status": "todo", "note": "" }
+      ]
+    }
+  ],
+  "seedEdges": [
+    { "sourceRefKey": "u_base", "targetRefKey": "u_ui", "semanticKind": "normal", "branchKind": "default", "label": "框架底座" },
+    { "sourceRefKey": "u_vfs", "targetRefKey": "u_render", "semanticKind": "normal", "branchKind": "default", "label": "资产供给" },
+    { "sourceRefKey": "u_render", "targetRefKey": "u_check", "semanticKind": "normal", "branchKind": "default", "label": "门禁核验" }
+  ]
+}
